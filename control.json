@@ -1,0 +1,6 @@
+{
+  "paused": false,
+  "reason": "",
+  "updated_at": "2026-12-29",
+  "instructions": "Set paused to true and push to main to immediately pause ai-auto-improve across all repositories."
+}

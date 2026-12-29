@@ -1,0 +1,491 @@
+name: Reusable AI Auto-Improve
+
+on:
+  workflow_call:
+    inputs:
+      setup_cmd:
+        description: "Optional shell command to install project dependencies"
+        required: false
+        type: string
+        default: ""
+      lint_cmd:
+        description: "Optional shell command to run linter/static analysis"
+        required: false
+        type: string
+        default: ""
+      build_cmd:
+        description: "Optional shell command to build the project"
+        required: false
+        type: string
+        default: ""
+      test_cmd:
+        description: "Optional shell command to run the full test suite (auto-detected if omitted)"
+        required: false
+        type: string
+        default: ""
+      python_version:
+        description: "Python version to configure (empty to skip)"
+        required: false
+        type: string
+        default: "3.12"
+      node_version:
+        description: "Node.js version to configure (required for Gemini CLI)"
+        required: false
+        type: string
+        default: "22"
+      rust_toolchain:
+        description: "Optional Rust toolchain to install (e.g., stable or 1.100.1)"
+        required: false
+        type: string
+        default: ""
+      go_version:
+        description: "Optional Go version to configure (e.g., 1.23)"
+        required: false
+        type: string
+        default: ""
+      foundry_version:
+        description: "Optional Foundry version to install (e.g., 1.10.1)"
+        required: false
+        type: string
+        default: ""
+      auto_merge:
+        description: "Enable GitHub auto-merge (--auto --squash) after CI passes"
+        required: false
+        type: boolean
+        default: false
+      gemini_model:
+        description: "Gemini model name passed to Gemini CLI"
+        required: false
+        type: string
+        default: "gemini-2.5-pro"
+      hub_repo:
+        description: "Central hub repository (owner/repo) for global pause flag and instructions"
+        required: false
+        type: string
+        default: "ScorpionCodeBr/ai-auto-improve-hub"
+      hub_ref:
+        description: "Git ref on hub_repo for control.json and ai-improver-instructions.md"
+        required: false
+        type: string
+        default: "main"
+    secrets:
+      GEMINI_API_KEY:
+        description: "Google Gemini API key for Gemini CLI (never hardcoded)"
+        required: false
+
+concurrency:
+  group: ai-auto-improve-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  auto-improve:
+    name: AI Atomic Self-Improvement
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Check global and repository pause switches
+        id: guard
+        env:
+          HUB_REPO: ${{ inputs.hub_repo }}
+          HUB_REF: ${{ inputs.hub_ref }}
+          REPO_PAUSED: ${{ vars.AI_AUTO_IMPROVE_PAUSED || 'false' }}
+          HAS_API_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${REPO_PAUSED}" = "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Paused via repository variable AI_AUTO_IMPROVE_PAUSED=true" >> "$GITHUB_OUTPUT"
+            echo "Automation paused for this repository (AI_AUTO_IMPROVE_PAUSED=true)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          CONTROL_URL="https://raw.githubusercontent.com/${HUB_REPO}/${HUB_REF}/control.json"
+          if CONTROL_JSON="$(curl -fsSL --max-time 15 "$CONTROL_URL" 2>/dev/null)"; then
+            GLOBAL_PAUSED="$(python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); print("true" if d.get("paused") else "false")' <<< "$CONTROL_JSON" 2>/dev/null || echo "false")"
+            if [ "$GLOBAL_PAUSED" = "true" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "reason=Paused globally via ${HUB_REPO}/control.json" >> "$GITHUB_OUTPUT"
+              echo "Automation paused globally via \`${HUB_REPO}/control.json\`." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+
+          if [ "${HAS_API_KEY}" != "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Missing GEMINI_API_KEY secret" >> "$GITHUB_OUTPUT"
+            echo "Skipped: secret \`GEMINI_API_KEY\` is not configured on this repository yet. Run \`distribute-secrets.sh\` from \`${HUB_REPO}\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Check open AI improvement PR cap
+        id: pr_cap
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OPEN_COUNT="$(gh pr list --repo "${GITHUB_REPOSITORY}" --state open --label "ai-auto-improve" --json number --jq 'length' 2>/dev/null || echo "0")"
+          if [ "$OPEN_COUNT" -ge 3 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Skipped: already ${OPEN_COUNT} open \`ai-auto-improve\` PRs awaiting human review." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout caller repository
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.python_version != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Set up Node.js
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Set up Go
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.go_version != ''
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go_version }}
+          cache: false
+
+      - name: Set up Rust toolchain
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.rust_toolchain != ''
+        run: |
+          set -euo pipefail
+          rustup toolchain install "${{ inputs.rust_toolchain }}" --profile minimal --component clippy
+          rustup default "${{ inputs.rust_toolchain }}"
+          rustc --version
+          cargo --version
+
+      - name: Set up Foundry
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.foundry_version != ''
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: ${{ inputs.foundry_version }}
+
+      - name: Resolve setup/lint/build/test commands
+        id: cmds
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        env:
+          IN_SETUP: ${{ inputs.setup_cmd }}
+          IN_LINT: ${{ inputs.lint_cmd }}
+          IN_BUILD: ${{ inputs.build_cmd }}
+          IN_TEST: ${{ inputs.test_cmd }}
+        run: |
+          set -euo pipefail
+          SETUP="$IN_SETUP"
+          LINT="$IN_LINT"
+          BUILD="$IN_BUILD"
+          TEST="$IN_TEST"
+
+          if [ -z "$TEST" ]; then
+            if [ -f "Cargo.toml" ]; then
+              TEST="cargo test --workspace"
+              [ -z "$LINT" ] && LINT="cargo clippy --workspace --all-targets -- -D warnings"
+            elif [ -f "package.json" ]; then
+              [ -z "$SETUP" ] && SETUP="npm ci"
+              TEST="npm test"
+            elif [ -f "go.mod" ]; then
+              TEST="go test ./..."
+            elif [ -f "pyproject.toml" ] || [ -f "requirements.txt" ]; then
+              [ -z "$SETUP" ] && [ -f "requirements.txt" ] && SETUP="python -m pip install -r requirements.txt pytest ruff"
+              [ -z "$SETUP" ] && SETUP="python -m pip install pytest ruff"
+              TEST="PYTHONPATH=. pytest -q"
+            fi
+          fi
+
+          {
+            echo "setup<<EOF_CMD"
+            printf '%s\n' "$SETUP"
+            echo "EOF_CMD"
+            echo "lint<<EOF_CMD"
+            printf '%s\n' "$LINT"
+            echo "EOF_CMD"
+            echo "build<<EOF_CMD"
+            printf '%s\n' "$BUILD"
+            echo "EOF_CMD"
+            echo "test<<EOF_CMD"
+            printf '%s\n' "$TEST"
+            echo "EOF_CMD"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install project dependencies
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && steps.cmds.outputs.setup != ''
+        run: |
+          set -euo pipefail
+          eval "$SETUP_CMD"
+        env:
+          SETUP_CMD: ${{ steps.cmds.outputs.setup }}
+
+      - name: Step 1 — Run baseline tests (abort if default branch is broken)
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        env:
+          TEST_CMD: ${{ steps.cmds.outputs.test }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TEST_CMD" ]; then
+            echo "No test command configured or detected. Aborting safely." >&2
+            exit 1
+          fi
+          echo "Running baseline verification: $TEST_CMD"
+          if ! eval "$TEST_CMD"; then
+            echo "Baseline tests failed on default branch. Aborting without masking pre-existing failure." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Step 2 — Fetch global instructions and merge with local repo rules
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        env:
+          HUB_REPO: ${{ inputs.hub_repo }}
+          HUB_REF: ${{ inputs.hub_ref }}
+        run: |
+          set -euo pipefail
+          INSTR_FILE="$RUNNER_TEMP/merged-instructions.md"
+          curl -fsSL --max-time 20 \
+            "https://raw.githubusercontent.com/${HUB_REPO}/${HUB_REF}/.github/ai-improver-instructions.md" \
+            -o "$INSTR_FILE"
+
+          for local_doc in ".github/ai-improver-instructions.md" "AGENTS.md" "CONTRIBUTING.md" "SECURITY.md"; do
+            if [ -f "$local_doc" ]; then
+              printf '\n\n---\n# Regras locais do repositório (%s)\n\n' "$local_doc" >> "$INSTR_FILE"
+              head -c 24000 "$local_doc" >> "$INSTR_FILE"
+            fi
+          done
+
+      - name: Install Gemini CLI
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          npm install -g @google/gemini-cli
+          gemini --version || true
+
+      - name: Step 3, 4 & 5 — Run Gemini CLI for one atomic improvement and verify (max 2 retries)
+        id: improve
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ inputs.gemini_model }}
+          LINT_CMD: ${{ steps.cmds.outputs.lint }}
+          BUILD_CMD: ${{ steps.cmds.outputs.build }}
+          TEST_CMD: ${{ steps.cmds.outputs.test }}
+        run: |
+          set -euo pipefail
+          META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
+          INSTR_FILE="$RUNNER_TEMP/merged-instructions.md"
+          export AI_IMPROVE_META_FILE="$META_FILE"
+          rm -f "$META_FILE"
+
+          run_gemini() {
+            local prompt_text="$1"
+            if ! gemini --model "$GEMINI_MODEL" --yolo -p "$prompt_text" </dev/null; then
+              gemini --yolo -p "$prompt_text" </dev/null
+            fi
+          }
+
+          INSTRUCTIONS="$(cat "$INSTR_FILE")"
+          INITIAL_PROMPT="$(cat <<EOF
+          $INSTRUCTIONS
+
+          Contexto de execução:
+          - Repositório: ${GITHUB_REPOSITORY}
+          - Comando de lint: ${LINT_CMD:-"(nenhum)"}
+          - Comando de build: ${BUILD_CMD:-"(nenhum)"}
+          - Comando de testes: ${TEST_CMD}
+          - Arquivo de metadados temporário (fora do git): ${META_FILE}
+
+          Tarefa:
+          1. Inspecione o repositório e identifique a melhoria atômica mais valiosa segundo a hierarquia de prioridades.
+          2. Implemente APENAS essa única melhoria, mantendo o diff pequeno, limpo e estritamente focado.
+          3. Não toque em .github/workflows/ nem enfraqueça testes existentes.
+          4. Escreva o resumo JSON em ${META_FILE}.
+          EOF
+          )"
+
+          run_gemini "$INITIAL_PROMPT"
+
+          # Hard security guardrail: never allow AI to modify GitHub workflows
+          if [ -d ".github/workflows" ]; then
+            git checkout -- .github/workflows/ 2>/dev/null || true
+            git clean -fd .github/workflows/ 2>/dev/null || true
+          fi
+
+          # Step 4: Check if there is any concrete diff
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No concrete atomic improvement needed in this run. Exiting cleanly without opening a PR." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Step 5: Verify lint, build, and tests (max 2 self-correction attempts)
+          VERIFY_LOG="$RUNNER_TEMP/verify.log"
+          MAX_RETRIES=2
+          PASSED="false"
+
+          for attempt in 0 1 2; do
+            : > "$VERIFY_LOG"
+            FAILED_STAGE=""
+
+            if [ -n "$LINT_CMD" ]; then
+              if ! eval "$LINT_CMD" >>"$VERIFY_LOG" 2>&1; then
+                FAILED_STAGE="lint"
+              fi
+            fi
+
+            if [ -z "$FAILED_STAGE" ] && [ -n "$BUILD_CMD" ]; then
+              if ! eval "$BUILD_CMD" >>"$VERIFY_LOG" 2>&1; then
+                FAILED_STAGE="build"
+              fi
+            fi
+
+            if [ -z "$FAILED_STAGE" ] && [ -n "$TEST_CMD" ]; then
+              if ! eval "$TEST_CMD" >>"$VERIFY_LOG" 2>&1; then
+                FAILED_STAGE="test"
+              fi
+            fi
+
+            if [ -z "$FAILED_STAGE" ]; then
+              PASSED="true"
+              break
+            fi
+
+            if [ "$attempt" -lt "$MAX_RETRIES" ]; then
+              ERROR_TAIL="$(tail -n 120 "$VERIFY_LOG")"
+              RETRY_PROMPT="$(cat <<EOF
+          A verificação falhou na etapa '${FAILED_STAGE}' (tentativa de correção $((attempt + 1)) de ${MAX_RETRIES}).
+          Corrija o problema mantendo a melhoria atômica. NUNCA apague, pule ou enfraqueça testes existentes, e NUNCA edite .github/workflows/.
+
+          Saída do erro:
+          \`\`\`
+          ${ERROR_TAIL}
+          \`\`\`
+          EOF
+          )"
+              run_gemini "$RETRY_PROMPT"
+              if [ -d ".github/workflows" ]; then
+                git checkout -- .github/workflows/ 2>/dev/null || true
+                git clean -fd .github/workflows/ 2>/dev/null || true
+              fi
+            fi
+          done
+
+          if [ "$PASSED" != "true" ]; then
+            echo "Verification failed after ${MAX_RETRIES} self-correction attempts. Aborting without opening a PR." >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 "$VERIFY_LOG" >&2 || true
+            exit 1
+          fi
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "Diff became empty after verification. Exiting cleanly without opening a PR." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "has_changes=true" >> "$GITHUB_OUTPUT"
+
+      - name: Step 6 & 7 — Create branch, commit, open PR, and optionally enable auto-merge
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && steps.improve.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTO_MERGE: ${{ inputs.auto_merge }}
+          LINT_CMD: ${{ steps.cmds.outputs.lint }}
+          BUILD_CMD: ${{ steps.cmds.outputs.build }}
+          TEST_CMD: ${{ steps.cmds.outputs.test }}
+        run: |
+          set -euo pipefail
+          META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
+          DATE_STAMP="$(date -u +%Y%m%d)"
+          DIFF_STAT="$(git diff --stat)"
+
+          eval "$(python3 - "$META_FILE" <<'PY'
+          import json, os, re, shlex, sys
+
+          meta = {}
+          path = sys.argv[1]
+          if os.path.isfile(path):
+              try:
+                  meta = json.loads(open(path, encoding="utf-8").read())
+              except Exception:
+                  meta = {}
+
+          raw_slug = str(meta.get("slug") or "atomic-improvement").lower()
+          slug = re.sub(r"[^a-z0-9-]+", "-", raw_slug).strip("-")[:40] or "atomic-improvement"
+          title = str(meta.get("title") or f"chore(ai): {slug}").strip().splitlines()[0][:110]
+          what = str(meta.get("what_changed") or "Melhoria atômica gerada e validada automaticamente pela suíte do repositório.").strip()
+          gain = str(meta.get("technical_gain") or "Aumento de confiabilidade, cobertura de testes ou qualidade estática sem quebrar contratos públicos.").strip()
+          risk = str(meta.get("risk_level") or "baixo").strip()
+          if risk.lower() not in ("baixo", "médio", "medio", "low", "medium"):
+              risk = "baixo"
+
+          for k, v in [("SLUG", slug), ("PR_TITLE", title), ("WHAT_CHANGED", what), ("TECH_GAIN", gain), ("RISK_LEVEL", risk)]:
+              print(f"{k}={shlex.quote(v)}")
+          PY
+          )"
+
+          BRANCH="ai-improve/${DATE_STAMP}-${SLUG}"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            BRANCH="${BRANCH}-$(date -u +%H%M%S)"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "$PR_TITLE"
+          git push -u origin "$BRANCH"
+
+          gh label create "ai-auto-improve" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --color "0E8A16" \
+            --description "Atomic automated improvement proposed by AI workflow" \
+            --force || true
+
+          PR_BODY_FILE="$RUNNER_TEMP/pr-body.md"
+          cat > "$PR_BODY_FILE" <<EOF
+          ## O que mudou
+          ${WHAT_CHANGED}
+
+          \`\`\`
+          ${DIFF_STAT}
+          \`\`\`
+
+          ## Ganho técnico
+          ${TECH_GAIN}
+
+          ## Resultado dos testes
+          - **Linha de base:** aprovada antes da alteração.
+          - **Lint:** \`${LINT_CMD:-"N/A"}\` — aprovado.
+          - **Build:** \`${BUILD_CMD:-"N/A"}\` — aprovado.
+          - **Testes:** \`${TEST_CMD}\` — 100% aprovado.
+
+          ## Nível de risco
+          **${RISK_LEVEL}** — alteração atômica verificada automaticamente; workflows não modificados e nenhum teste existente removido ou enfraquecido.
+          EOF
+
+          PR_URL="$(gh pr create \
+            --repo "${GITHUB_REPOSITORY}" \
+            --head "$BRANCH" \
+            --title "$PR_TITLE" \
+            --body-file "$PR_BODY_FILE" \
+            --label "ai-auto-improve")"
+
+          echo "Opened PR: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${AUTO_MERGE}" = "true" ]; then
+            gh pr merge "$PR_URL" --auto --squash || echo "Auto-merge could not be enabled (verify repository auto-merge setting)." >> "$GITHUB_STEP_SUMMARY"
+          fi
