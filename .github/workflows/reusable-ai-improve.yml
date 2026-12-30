@@ -293,13 +293,23 @@ jobs:
 
           run_gemini() {
             local prompt_text="$1"
+            local models=()
             if [ -n "${REQUESTED_GEMINI_MODEL:-}" ]; then
-              if timeout 240 gemini --model "$REQUESTED_GEMINI_MODEL" --yolo -p "$prompt_text" </dev/null; then
+              models+=("$REQUESTED_GEMINI_MODEL")
+            fi
+            for fallback in "gemini-4-hydrogen" "gemini-3.5-flash-lite"; do
+              if [ "$fallback" != "${REQUESTED_GEMINI_MODEL:-}" ]; then
+                models+=("$fallback")
+              fi
+            done
+            for m in "${models[@]}"; do
+              echo "Running Gemini CLI with model: ${m}" >&2
+              if env -u GEMINI_MODEL timeout 180 gemini --model "$m" --yolo -p "$prompt_text" </dev/null; then
                 return 0
               fi
-              echo "Primary model ${REQUESTED_GEMINI_MODEL} failed or timed out; falling back to Gemini CLI default routing..." >&2
-            fi
-            env -u GEMINI_MODEL timeout 240 gemini --yolo -p "$prompt_text" </dev/null
+              echo "Model ${m} failed or timed out; trying next fallback..." >&2
+            done
+            return 1
           }
 
           INSTRUCTIONS="$(cat "$INSTR_FILE")"
