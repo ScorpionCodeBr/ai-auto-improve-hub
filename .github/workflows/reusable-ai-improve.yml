@@ -173,6 +173,20 @@ jobs:
           go-version: ${{ inputs.go_version }}
           cache: false
 
+      - name: Cache Cargo registry and target
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.rust_toolchain != ''
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ai-improve-cargo-${{ github.repository }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+          restore-keys: |
+            ai-improve-cargo-${{ github.repository }}-
+
       - name: Set up Rust toolchain
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.rust_toolchain != ''
         run: |
@@ -188,12 +202,22 @@ jobs:
         with:
           version: ${{ inputs.foundry_version }}
 
+      - name: Cache Lean 4.15.0 toolchain
+        id: lean_cache
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.lean_file != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: ai-improve-lean-4.15.0-${{ runner.os }}
+
       - name: Set up Lean 4.15.0 (formal verification gate)
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.lean_file != ''
         run: |
           set -euo pipefail
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain leanprover/lean4:v4.15.0
+          if [ ! -x "$HOME/.elan/bin/lean" ]; then
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+              | sh -s -- -y --default-toolchain leanprover/lean4:v4.15.0
+          fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           "$HOME/.elan/bin/lean" --version
 

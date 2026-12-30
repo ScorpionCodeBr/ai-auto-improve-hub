@@ -67,8 +67,18 @@ def test_build_dashboard_with_mocked_api(tmp_path: Path, monkeypatch: pytest.Mon
                     }
                 ]
             }
-        if "/pulls?" in path:
+        if "/pulls?state=open" in path:
             return [{"labels": [{"name": "ai-auto-improve"}]}]
+        if "/pulls?state=closed" in path:
+            return [
+                {
+                    "number": 9,
+                    "title": "test(core): add edge case",
+                    "merged_at": "2026-12-30T19:03:00Z",
+                    "html_url": "https://example.com/pr/9",
+                    "labels": [{"name": "ai-auto-improve"}],
+                }
+            ]
         return None
 
     with mock.patch.object(ud, "_api_get", side_effect=fake_api_get):
@@ -77,5 +87,33 @@ def test_build_dashboard_with_mocked_api(tmp_path: Path, monkeypatch: pytest.Mon
     assert "BTC-2140" in md
     assert "CI verde:** 1/1" in md
     assert "PRs `ai-auto-improve` abertos:** 1" in md
+    assert "Melhorias IA mergeadas (recentes):** 1" in md
+    assert "BTC-2140#9" in md
+    assert "Alertas ativos:** nenhum" in md
     assert "https://example.com/ai-run" in md
     assert "https://example.com/ci-run" in md
+
+
+def test_build_dashboard_consecutive_failure_alert(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    ctrl = tmp_path / "control.json"
+    ctrl.write_text(json.dumps({"paused": False}), encoding="utf-8")
+    monkeypatch.setattr(ud, "CONTROL_PATH", ctrl)
+    monkeypatch.setattr(ud, "REPOS", [("OnionCoin", "Rust", "Diário 04:10 UTC")])
+
+    def fake_api_get(path: str, token: str):
+        if "ai-auto-improve.yml/runs" in path:
+            return {
+                "workflow_runs": [
+                    {"status": "completed", "conclusion": "failure", "created_at": "2026-12-30T04:10:00Z", "html_url": "https://example.com/r2"},
+                    {"status": "completed", "conclusion": "failure", "created_at": "2026-12-29T04:10:00Z", "html_url": "https://example.com/r1"},
+                ]
+            }
+        if "/actions/runs" in path:
+            return {"workflow_runs": []}
+        return []
+
+    with mock.patch.object(ud, "_api_get", side_effect=fake_api_get):
+        md = ud.build_dashboard("fake-token")
+
+    assert "Alerta de Observabilidade" in md
+    assert "OnionCoin" in md

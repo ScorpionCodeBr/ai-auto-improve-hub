@@ -263,12 +263,20 @@ def build_prompt(
     test_cmd: str,
     lean_file: str,
     selected_files: list[tuple[str, str]],
+    recent_commits: str = "",
     retry_error: str = "",
 ) -> str:
     file_blocks = []
     for rel, text in selected_files:
         file_blocks.append(f"=== FILE: {rel} ===\n{text}\n=== END FILE: {rel} ===")
     files_section = "\n\n".join(file_blocks)
+
+    commits_section = ""
+    if recent_commits.strip():
+        commits_section = (
+            "\n### COMMITS RECENTES (NÃO REPITA MELHORIAS JÁ FEITAS)\n"
+            f"{recent_commits.strip()}\n"
+        )
 
     retry_section = ""
     if retry_error.strip():
@@ -287,10 +295,10 @@ def build_prompt(
 - Build: {build_cmd or "(nenhum)"}
 - Testes: {test_cmd}
 - Prova Lean 4 protegida: {lean_file or "(nenhuma)"}
-
+{commits_section}
 ### ARQUIVOS DISPONÍVEIS PARA INSPEÇÃO E EDIÇÃO
 Edite APENAS arquivos listados abaixo. NUNCA toque em `.github/`, `formal/`, `AGENTS.md` ou `SECURITY.md`.
-Priorize adicionar 1 teste unitário de caso de borda/regressão de alto valor OU corrigir 1 bug real / aviso de linter com risco `"baixo"`.
+Priorize: (1) corrigir 1 bug real / edge case, (2) adicionar 1 teste unitário de regressão/borda ainda ausente, (3) melhorar clareza/validação com risco `"baixo"`.
 
 {files_section}
 {retry_section}
@@ -342,7 +350,11 @@ def main() -> int:
     repo_root = Path.cwd()
     instructions = Path(args.instructions_file).read_text(encoding="utf-8")[:16_000]
     head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    seed = f"{args.repo_name}:{head_sha}:{time.strftime('%Y-%m-%d', time.gmtime())}"
+    recent_commits = subprocess.check_output(
+        ["git", "log", "-n", "8", "--oneline"], text=True
+    ).strip()
+    run_num = os.environ.get("GITHUB_RUN_NUMBER", "0")
+    seed = f"{args.repo_name}:{head_sha}:{run_num}:{time.strftime('%Y-%m-%d', time.gmtime())}"
 
     candidates = list_candidate_files(repo_root)
     selected = select_context_files(repo_root, candidates, seed)
@@ -362,6 +374,7 @@ def main() -> int:
         test_cmd=args.test_cmd,
         lean_file=args.lean_file,
         selected_files=selected,
+        recent_commits=recent_commits,
         retry_error=retry_error,
     )
     print(

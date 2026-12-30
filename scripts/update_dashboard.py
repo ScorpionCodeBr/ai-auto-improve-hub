@@ -26,27 +26,27 @@ START_MARKER = "<!-- PORTFOLIO-DASHBOARD:START -->"
 END_MARKER = "<!-- PORTFOLIO-DASHBOARD:END -->"
 
 REPOS: list[tuple[str, str, str]] = [
-    ("BTC-2140", "Rust", "Seg/Qui 01:00 UTC"),
-    ("OnionCoin", "Rust / Python / Lean 4", "Seg/Qui 03:00 UTC"),
-    ("bank-proof", "Python / Go / C / JS / Lean 4", "Seg/Qui 05:00 UTC"),
-    ("bitchem-niv", "Python", "Ter/Sex 01:00 UTC"),
-    ("btcdown-inverse-token", "Solidity (Foundry) / Python / Lean 4", "Ter/Sex 03:00 UTC"),
-    ("crono-campo", "Python", "Ter/Sex 05:00 UTC"),
-    ("cronohash", "Python / Web Crypto", "Qua/Sáb 07:00 UTC"),
-    ("crypto-trading-robot-simulator", "Python", "Qua/Sáb 09:00 UTC"),
-    ("cypheraudio", "Python / NSIS", "Qua/Sáb 11:00 UTC"),
-    ("cypherlibrary", "Python / NSIS", "Qui/Dom 07:00 UTC"),
-    ("cypherstack", "Python / TS / NSIS", "Qui/Dom 09:00 UTC"),
-    ("cypherverify", "Python / Rust / C", "Qui/Dom 11:00 UTC"),
-    ("farol", "Python", "Sex/Seg 07:00 UTC"),
-    ("forensic-email", "Python / NSIS / SLSA", "Sex/Seg 09:00 UTC"),
-    ("multilateral-clearing-economy", "Python / JS", "Sex/Seg 11:00 UTC"),
-    ("pix-mesh", "Python / ESP32-S3", "Sáb/Ter 13:00 UTC"),
-    ("resilientmesh-protocol", "Python / Rust / ESP32-S3", "Sáb/Ter 15:00 UTC"),
-    ("satoshi-bench", "Python", "Sáb/Ter 17:00 UTC"),
-    ("satoshi-dollar", "Python / Rust / Lean 4", "Dom/Qua 01:00 UTC"),
-    ("satoshi-forex-dex", "Python / Rust / Lean 4", "Dom/Qua 03:00 UTC"),
-    ("satoshi-mirror", "Python / Rust / Lean 4", "Dom/Qua 05:00 UTC"),
+    ("satoshi-dollar", "Python / Rust / Lean 4", "Diário 00:10 UTC"),
+    ("satoshi-forex-dex", "Python / Rust / Lean 4", "Diário 01:10 UTC"),
+    ("satoshi-mirror", "Python / Rust / Lean 4", "Diário 02:10 UTC"),
+    ("BTC-2140", "Rust", "Diário 03:10 UTC"),
+    ("OnionCoin", "Rust / Python / Lean 4", "Diário 04:10 UTC"),
+    ("bank-proof", "Python / Go / C / JS / Lean 4", "Diário 05:10 UTC"),
+    ("bitchem-niv", "Python", "Diário 06:10 UTC"),
+    ("btcdown-inverse-token", "Solidity (Foundry) / Python / Lean 4", "Diário 07:10 UTC"),
+    ("crono-campo", "Python", "Diário 08:10 UTC"),
+    ("cronohash", "Python / Web Crypto", "Diário 09:10 UTC"),
+    ("crypto-trading-robot-simulator", "Python", "Diário 10:10 UTC"),
+    ("cypheraudio", "Python / NSIS", "Diário 11:10 UTC"),
+    ("cypherlibrary", "Python / NSIS", "Diário 12:10 UTC"),
+    ("cypherstack", "Python / TS / NSIS", "Diário 13:10 UTC"),
+    ("cypherverify", "Python / Rust / C", "Diário 14:10 UTC"),
+    ("farol", "Python", "Diário 15:10 UTC"),
+    ("forensic-email", "Python / NSIS / SLSA", "Diário 16:10 UTC"),
+    ("multilateral-clearing-economy", "Python / JS", "Diário 17:10 UTC"),
+    ("pix-mesh", "Python / ESP32-S3", "Diário 18:10 UTC"),
+    ("resilientmesh-protocol", "Python / Rust / ESP32-S3", "Diário 19:10 UTC"),
+    ("satoshi-bench", "Python", "Diário 20:10 UTC"),
 ]
 
 
@@ -105,22 +105,27 @@ def _fmt_date(iso_ts: str | None) -> str:
     return iso_ts[:10]
 
 
-def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str, str | int]:
-    # 1. Latest AI Auto-Improve workflow run
+def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str, object]:
+    # 1. Latest 2 AI Auto-Improve workflow runs (for status + consecutive failure alert)
     ai_data = _api_get(
-        f"/repos/{OWNER}/{repo}/actions/workflows/ai-auto-improve.yml/runs?per_page=1",
+        f"/repos/{OWNER}/{repo}/actions/workflows/ai-auto-improve.yml/runs?per_page=2",
         token,
     )
     ai_cell = "⏸️ aguardando 1ª execução"
     ai_ok = 0
+    consecutive_ai_failures = False
     if isinstance(ai_data, dict) and ai_data.get("workflow_runs"):
-        run = ai_data["workflow_runs"][0]
+        runs = ai_data["workflow_runs"]
+        run = runs[0]
         label = _fmt_conclusion(run.get("status", ""), run.get("conclusion"))
         dt = _fmt_date(run.get("created_at"))
         url = run.get("html_url", "")
         ai_cell = f"[{label} ({dt})]({url})"
         if run.get("conclusion") == "success":
             ai_ok = 1
+        completed = [r for r in runs if r.get("status") == "completed"]
+        if len(completed) >= 2 and all(r.get("conclusion") == "failure" for r in completed[:2]):
+            consecutive_ai_failures = True
 
     # 2. Latest regular CI run on main/master (excluding AI Auto-Improve & Pages)
     ci_data = _api_get(f"/repos/{OWNER}/{repo}/actions/runs?per_page=10", token)
@@ -152,6 +157,26 @@ def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str,
     else:
         pr_cell = "0"
 
+    # 4. Recently merged AI auto-improve PRs (observability digest)
+    closed_prs = _api_get(
+        f"/repos/{OWNER}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=10",
+        token,
+    )
+    merged_ai_prs: list[dict[str, str]] = []
+    if isinstance(closed_prs, list):
+        for pr in closed_prs:
+            if not pr.get("merged_at"):
+                continue
+            labels = {lbl.get("name") for lbl in pr.get("labels", [])}
+            if "ai-auto-improve" in labels:
+                merged_ai_prs.append({
+                    "repo": repo,
+                    "number": str(pr.get("number", "")),
+                    "title": str(pr.get("title", "")).strip(),
+                    "merged_at": _fmt_date(pr.get("merged_at")),
+                    "url": str(pr.get("html_url", "")),
+                })
+
     return {
         "repo": repo,
         "stack": stack,
@@ -160,8 +185,11 @@ def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str,
         "ai_cell": ai_cell,
         "pr_cell": pr_cell,
         "pr_count": len(ai_prs),
+        "merged_count": len(merged_ai_prs),
+        "merged_prs": merged_ai_prs,
         "ci_ok": ci_ok,
         "ai_ok": ai_ok,
+        "alert": consecutive_ai_failures,
     }
 
 
@@ -184,20 +212,59 @@ def build_dashboard(token: str) -> str:
     pause_state = _read_pause_status()
     ci_green = sum(int(r["ci_ok"]) for r in rows)
     total_prs = sum(int(r["pr_count"]) for r in rows)
+    total_merged = sum(int(r["merged_count"]) for r in rows)
+    alerts = [str(r["repo"]) for r in rows if r["alert"]]
+
+    recent_merged: list[dict[str, str]] = []
+    for r in rows:
+        merged_list = r["merged_prs"]
+        if isinstance(merged_list, list):
+            recent_merged.extend(merged_list)
+    recent_merged.sort(key=lambda x: x["merged_at"], reverse=True)
 
     lines = [
-        f"- **Estado global (`control.json`):** {pause_state}",
-        f"- **Repositórios monitorados:** {len(rows)} · **CI verde:** {ci_green}/{len(rows)} · **PRs `ai-auto-improve` abertos:** {total_prs}",
+        f"- **Estado global (`control.json`):** {pause_state} · **Modo:** Loop Diário Autônomo (Auto-Merge + Auditor Determinístico + Lean 4)",
+        f"- **Repositórios monitorados:** {len(rows)} · **CI verde:** {ci_green}/{len(rows)} · **PRs `ai-auto-improve` abertos:** {total_prs} · **Melhorias IA mergeadas (recentes):** {total_merged}",
         f"- **Última atualização:** `{now}`",
         "",
-        "| Repositório | Stack | Agenda (`cron`) | Último CI | Último AI Auto-Improve | PRs IA Abertos |",
-        "| --- | --- | --- | --- | --- | :---: |",
     ]
+
+    if alerts:
+        alert_links = ", ".join(
+            f"[`{name}`](https://github.com/{OWNER}/{name}/actions/workflows/ai-auto-improve.yml)"
+            for name in alerts
+        )
+        lines.extend([
+            f"> ⚠️ **Alerta de Observabilidade:** {len(alerts)} repositório(s) com 2 falhas consecutivas no `ai-auto-improve`: {alert_links}",
+            "",
+        ])
+    else:
+        lines.extend([
+            "> ✅ **Alertas ativos:** nenhum repositório com falhas consecutivas no loop autônomo.",
+            "",
+        ])
+
+    lines.extend([
+        "| Repositório | Stack | Agenda (`cron`) | Último CI | Último AI Auto-Improve | PRs IA Abertos | Mergeados |",
+        "| --- | --- | --- | --- | --- | :---: | :---: |",
+    ])
     for r in rows:
         repo = r["repo"]
         lines.append(
-            f"| [`{repo}`](https://github.com/{OWNER}/{repo}) | {r['stack']} | {r['schedule']} | {r['ci_cell']} | {r['ai_cell']} | {r['pr_cell']} |"
+            f"| [`{repo}`](https://github.com/{OWNER}/{repo}) | {r['stack']} | {r['schedule']} | {r['ci_cell']} | {r['ai_cell']} | {r['pr_cell']} | {r['merged_count']} |"
         )
+
+    if recent_merged:
+        lines.extend([
+            "",
+            "### Digest de Melhorias Auto-Mergeadas Recentes",
+            "",
+        ])
+        for item in recent_merged[:15]:
+            lines.append(
+                f"- `{item['merged_at']}` · [`{item['repo']}#{item['number']}`]({item['url']}) — {item['title']}"
+            )
+
     return "\n".join(lines)
 
 
