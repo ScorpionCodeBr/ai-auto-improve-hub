@@ -67,7 +67,7 @@ on:
         description: "Gemini model name passed to Gemini CLI"
         required: false
         type: string
-        default: "gemini-3.8-flash"
+        default: "gemini-3.5-flash-lite"
       hub_repo:
         description: "Central hub repository (owner/repo) for global pause flag and instructions"
         required: false
@@ -349,21 +349,24 @@ jobs:
 
           run_gemini() {
             local prompt_text="$1"
-            local models=()
-            if [ -n "${REQUESTED_GEMINI_MODEL:-}" ]; then
-              models+=("$REQUESTED_GEMINI_MODEL")
+            local primary="${REQUESTED_GEMINI_MODEL:-gemini-3.5-flash-lite}"
+            echo "Running Gemini CLI with primary model: ${primary}" >&2
+            if env -u GEMINI_MODEL timeout 240 gemini --model "$primary" --yolo -p "$prompt_text" </dev/null; then
+              return 0
             fi
-            for fallback in "gemini-4-hydrogen" "gemini-3.5-flash-lite"; do
-              if [ "$fallback" != "${REQUESTED_GEMINI_MODEL:-}" ]; then
-                models+=("$fallback")
+            echo "Primary model ${primary} failed or hit rate limit; waiting 65s for TPM window reset and retrying once..." >&2
+            sleep 65
+            if env -u GEMINI_MODEL timeout 240 gemini --model "$primary" --yolo -p "$prompt_text" </dev/null; then
+              return 0
+            fi
+            for fallback in "gemini-3.8-flash" "gemini-4-hydrogen"; do
+              if [ "$fallback" != "$primary" ]; then
+                echo "Trying fallback model: ${fallback}" >&2
+                if env -u GEMINI_MODEL timeout 120 gemini --model "$fallback" --yolo -p "$prompt_text" </dev/null; then
+                  return 0
+                fi
+                echo "Model ${fallback} failed or timed out; trying next fallback..." >&2
               fi
-            done
-            for m in "${models[@]}"; do
-              echo "Running Gemini CLI with model: ${m}" >&2
-              if env -u GEMINI_MODEL timeout 180 gemini --model "$m" --yolo -p "$prompt_text" </dev/null; then
-                return 0
-              fi
-              echo "Model ${m} failed or timed out; trying next fallback..." >&2
             done
             return 1
           }
