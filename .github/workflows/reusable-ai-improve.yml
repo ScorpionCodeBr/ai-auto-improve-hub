@@ -267,7 +267,7 @@ jobs:
             exit 1
           fi
 
-      - name: Step 2 — Fetch global instructions, improver engine, and merge local repo rules
+      - name: Step 2 — Fetch global instructions, improver engine, diff auditor, and local rules
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
         env:
           HUB_REPO: ${{ inputs.hub_repo }}
@@ -281,6 +281,9 @@ jobs:
           curl -fsSL --max-time 20 \
             "https://raw.githubusercontent.com/${HUB_REPO}/${HUB_REF}/scripts/gemini_atomic_improver.py" \
             -o "$RUNNER_TEMP/gemini_atomic_improver.py"
+          curl -fsSL --max-time 20 \
+            "https://raw.githubusercontent.com/${HUB_REPO}/${HUB_REF}/scripts/audit_ai_diff.py" \
+            -o "$RUNNER_TEMP/audit_ai_diff.py"
 
           for local_doc in ".github/ai-improver-instructions.md" "AGENTS.md" "CONTRIBUTING.md" "SECURITY.md"; do
             if [ -f "$local_doc" ]; then
@@ -289,12 +292,13 @@ jobs:
             fi
           done
 
-      - name: Step 3, 4 & 5 — Run low-token Gemini API improver and verify (max 2 retries)
+      - name: Step 3, 4 & 5 — Run low-token Gemini API improver, audit diff, and verify (max 2 retries)
         id: improve
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           REQUESTED_GEMINI_MODEL: ${{ inputs.gemini_model }}
+          AUTO_MERGE_MAX_FILES: ${{ inputs.auto_merge_max_files }}
           LINT_CMD: ${{ steps.cmds.outputs.lint }}
           BUILD_CMD: ${{ steps.cmds.outputs.build }}
           TEST_CMD: ${{ steps.cmds.outputs.test }}
@@ -304,8 +308,10 @@ jobs:
           META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
           INSTR_FILE="$RUNNER_TEMP/merged-instructions.md"
           IMPROVER="$RUNNER_TEMP/gemini_atomic_improver.py"
+          AUDITOR="$RUNNER_TEMP/audit_ai_diff.py"
+          AUDIT_REPORT="$RUNNER_TEMP/audit-report.json"
           RETRY_ERR_FILE="$RUNNER_TEMP/retry-error.txt"
-          rm -f "$META_FILE" "$RETRY_ERR_FILE"
+          rm -f "$META_FILE" "$RETRY_ERR_FILE" "$AUDIT_REPORT"
 
           enforce_guardrails() {
             for p in ".github/workflows" ".github/actions" "formal"; do
@@ -370,7 +376,7 @@ jobs:
             exit 0
           fi
 
-          # Step 5: Verify lint, build, tests, and Lean 4 (max 2 self-correction attempts)
+          # Step 5: Deterministic diff audit + lint + build + tests + Lean 4 (max 2 retries)
           VERIFY_LOG="$RUNNER_TEMP/verify.log"
           MAX_RETRIES=2
           PASSED="false"
@@ -379,7 +385,18 @@ jobs:
             : > "$VERIFY_LOG"
             FAILED_STAGE=""
 
-            if [ -n "$LINT_CMD" ]; then
+            set +e
+            python3 "$AUDITOR" \
+              --repo-name "${GITHUB_REPOSITORY}" \
+              --max-files "${AUTO_MERGE_MAX_FILES}" \
+              --json-out "$AUDIT_REPORT" >>"$VERIFY_LOG" 2>&1
+            AUDIT_RC=$?
+            set -e
+            if [ "$AUDIT_RC" -eq 1 ]; then
+              FAILED_STAGE="diff-audit"
+            fi
+
+            if [ -z "$FAILED_STAGE" ] && [ -n "$LINT_CMD" ]; then
               if ! eval "$LINT_CMD" >>"$VERIFY_LOG" 2>&1; then
                 FAILED_STAGE="lint"
               fi
@@ -415,7 +432,7 @@ jobs:
               } > "$RETRY_ERR_FILE"
               # Revert tracked files cleanly before retry (without removing installed deps like lib/)
               git checkout -- .
-              rm -f "$META_FILE"
+              rm -f "$META_FILE" "$AUDIT_REPORT"
               run_improver
               enforce_guardrails
               if [ -z "$(git status --porcelain)" ]; then
@@ -427,7 +444,7 @@ jobs:
           done
 
           if [ "$PASSED" != "true" ]; then
-            echo "Verification failed after ${MAX_RETRIES} self-correction attempts. Aborting without opening a PR." >> "$GITHUB_STEP_SUMMARY"
+            echo "Verification failed after ${MAX_RETRIES} self-correction attempts (stage=${FAILED_STAGE}). Aborting without opening a PR." >> "$GITHUB_STEP_SUMMARY"
             tail -n 80 "$VERIFY_LOG" >&2 || true
             exit 1
           fi
@@ -453,6 +470,8 @@ jobs:
         run: |
           set -euo pipefail
           META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
+          AUDITOR="$RUNNER_TEMP/audit_ai_diff.py"
+          AUDIT_REPORT="$RUNNER_TEMP/audit-staged-report.json"
           DATE_STAMP="$(date -u +%Y%m%d)"
 
           eval "$(python3 - "$META_FILE" <<'PY'
@@ -490,6 +509,33 @@ jobs:
 
           git checkout -b "$BRANCH"
           git add -A
+
+          # Final fail-closed staged diff audit before committing/pushing
+          set +e
+          python3 "$AUDITOR" \
+            --staged \
+            --repo-name "${GITHUB_REPOSITORY}" \
+            --max-files "${AUTO_MERGE_MAX_FILES}" \
+            --json-out "$AUDIT_REPORT"
+          FINAL_AUDIT_RC=$?
+          set -e
+          if [ "$FINAL_AUDIT_RC" -eq 1 ]; then
+            echo "Staged diff failed hard deterministic audit. Aborting before push." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          AUDIT_SUMMARY="$(python3 - "$AUDIT_REPORT" <<'PY'
+          import json, sys
+          d = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          status = d["status"].upper()
+          holds = "; ".join(d.get("hold_reasons") or [])
+          msg = f"**{status}** (`+{d['lines_added']}/-{d['lines_removed']}` linhas, `{d['files_changed']}` arq., testes `+{d['tests_added']}/-{d['tests_removed']}`)"
+          if holds:
+              msg += f" — retenção: {holds}"
+          print(msg)
+          PY
+          )"
+
           CHANGED_FILES="$(git diff --cached --name-only | wc -l | tr -d ' ')"
           DIFF_STAT="$(git diff --cached --stat)"
           git commit -m "$PR_TITLE"
@@ -518,15 +564,16 @@ jobs:
           ## Ganho técnico
           ${TECH_GAIN}
 
-          ## Resultado dos testes
+          ## Resultado dos testes e auditoria determinística
           - **Linha de base:** aprovada antes da alteração.
+          - **Auditor Determinístico de Diff:** ${AUDIT_SUMMARY}
           - **Lint:** \`${LINT_CMD:-"N/A"}\` — aprovado.
           - **Build:** \`${BUILD_CMD:-"N/A"}\` — aprovado.
           - **Testes:** \`${TEST_CMD}\` — 100% aprovado.
           - **Lean 4:** ${LEAN_STATUS}
 
           ## Nível de risco
-          **${RISK_LEVEL}** (${CHANGED_FILES} arquivo(s) alterado(s)) — alteração atômica verificada automaticamente; workflows, provas formais (\`formal/\`) e políticas de segurança não modificados; nenhum teste existente removido ou enfraquecido.
+          **${RISK_LEVEL}** (${CHANGED_FILES} arquivo(s) alterado(s)) — alteração atômica verificada mecanicamente; workflows, provas formais (\`formal/\`) e políticas de segurança não modificados; nenhum teste existente removido, pulado ou enfraquecido.
           EOF
 
           PR_URL="$(gh pr create \
@@ -540,8 +587,8 @@ jobs:
 
           if [ "${AUTO_MERGE}" = "true" ]; then
             RISK_LOWER="$(echo "${RISK_LEVEL}" | tr '[:upper:]' '[:lower:]')"
-            if [ "${CHANGED_FILES}" -le "${AUTO_MERGE_MAX_FILES}" ] && { [ "${RISK_LOWER}" = "baixo" ] || [ "${RISK_LOWER}" = "low" ]; }; then
-              echo "Autonomous merge guardrails satisfied (risk=${RISK_LEVEL}, files=${CHANGED_FILES}/${AUTO_MERGE_MAX_FILES})." >> "$GITHUB_STEP_SUMMARY"
+            if [ "${FINAL_AUDIT_RC}" -eq 0 ] && [ "${CHANGED_FILES}" -le "${AUTO_MERGE_MAX_FILES}" ] && { [ "${RISK_LOWER}" = "baixo" ] || [ "${RISK_LOWER}" = "low" ]; }; then
+              echo "Autonomous merge guardrails satisfied (audit=PASS, risk=${RISK_LEVEL}, files=${CHANGED_FILES}/${AUTO_MERGE_MAX_FILES})." >> "$GITHUB_STEP_SUMMARY"
               if gh pr merge "$PR_URL" --auto --squash --delete-branch 2>/tmp/merge_err.log; then
                 echo "Auto-merge enabled via GitHub branch protection: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
               else
@@ -555,7 +602,7 @@ jobs:
                 fi
               fi
             else
-              gh pr comment "$PR_URL" --body "Auto-merge retido por trava de segurança (risco=\`${RISK_LEVEL}\`, arquivos=\`${CHANGED_FILES}\`, limite=\`${AUTO_MERGE_MAX_FILES}\`). PR pronto para revisão humana." || true
-              echo "Auto-merge held for human review (risk=${RISK_LEVEL}, files=${CHANGED_FILES}/${AUTO_MERGE_MAX_FILES})." >> "$GITHUB_STEP_SUMMARY"
+              gh pr comment "$PR_URL" --body "Auto-merge retido por trava determinística (audit_rc=\`${FINAL_AUDIT_RC}\`, risco=\`${RISK_LEVEL}\`, arquivos=\`${CHANGED_FILES}\`, limite=\`${AUTO_MERGE_MAX_FILES}\`). PR pronto para revisão humana." || true
+              echo "Auto-merge held for human review (audit_rc=${FINAL_AUDIT_RC}, risk=${RISK_LEVEL}, files=${CHANGED_FILES}/${AUTO_MERGE_MAX_FILES})." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
