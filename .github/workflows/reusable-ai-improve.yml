@@ -372,6 +372,8 @@ jobs:
           }
 
           INSTRUCTIONS="$(cat "$INSTR_FILE")"
+          REPO_TREE="$(git ls-files | grep -Ev '^(lib/|node_modules/|dist/|build/|target/)' | head -n 80)"
+          RECENT_COMMITS="$(git log -n 5 --oneline)"
           INITIAL_PROMPT="$(cat <<EOF
           $INSTRUCTIONS
 
@@ -383,11 +385,18 @@ jobs:
           - Prova formal Lean 4: ${LEAN_FILE:-"(nenhuma)"}
           - Arquivo de metadados temporário (fora do git): ${META_FILE}
 
-          Tarefa:
-          1. Inspecione o repositório e identifique a melhoria atômica mais valiosa segundo a hierarquia de prioridades.
-          2. Implemente APENAS essa única melhoria, mantendo o diff pequeno, limpo e estritamente focado.
-          3. Não toque em .github/workflows/, formal/, AGENTS.md ou SECURITY.md, nem enfraqueça testes existentes.
-          4. Escreva o resumo JSON em ${META_FILE}.
+          Últimos commits:
+          ${RECENT_COMMITS}
+
+          Arquivos do repositório (resumo):
+          ${REPO_TREE}
+
+          Tarefa e Orçamento de Tokens (Free Tier 250k TPM):
+          1. Use a lista acima para ir direto ao ponto: leia NO MÁXIMO 2 arquivos relevantes.
+          2. Implemente APENAS UMA melhoria atômica, pequena e de risco baixo (1–2 arquivos).
+          3. NÃO execute comandos de lint, build, pytest/cargo/forge ou git dentro do agente — o workflow executa todas as verificações automaticamente logo após você encerrar.
+          4. Não toque em .github/workflows/, formal/, AGENTS.md ou SECURITY.md, nem enfraqueça testes existentes.
+          5. Grave o resumo JSON em ${META_FILE} e encerre imediatamente.
           EOF
           )"
 
