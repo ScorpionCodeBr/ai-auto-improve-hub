@@ -42,7 +42,7 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 <!-- PORTFOLIO-DASHBOARD:START -->
 - **Estado global (`control.json`):** 🟢 ATIVO
 - **Repositórios monitorados:** 21 · **CI verde:** 21/21 · **PRs `ai-auto-improve` abertos:** 0
-- **Última atualização:** `2026-12-30 06:38 UTC`
+- **Última atualização:** `2026-12-30 06:39 UTC`
 
 | Repositório | Stack | Agenda (`cron`) | Último CI | Último AI Auto-Improve | PRs IA Abertos |
 | --- | --- | --- | --- | --- | :---: |
@@ -50,7 +50,7 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 | [`OnionCoin`](https://github.com/ScorpionCodeBr/OnionCoin) | Rust / Python | Seg 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/OnionCoin/actions/runs/52687844164) | ⏸️ aguardando 1ª execução | 0 |
 | [`bank-proof`](https://github.com/ScorpionCodeBr/bank-proof) | Python / Go / C / JS / Lean | Seg 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bank-proof/actions/runs/52687853637) | ⏸️ aguardando 1ª execução | 0 |
 | [`bitchem-niv`](https://github.com/ScorpionCodeBr/bitchem-niv) | Python | Ter 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bitchem-niv/actions/runs/52687864210) | ⏸️ aguardando 1ª execução | 0 |
-| [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python | Ter 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52687873704) | ⏸️ aguardando 1ª execução | 0 |
+| [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python | Ter 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52687873704) | [⏳ em execução (2026-12-30)](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52696357916) | 0 |
 | [`crono-campo`](https://github.com/ScorpionCodeBr/crono-campo) | Python | Ter 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52687882830) | ⏸️ aguardando 1ª execução | 0 |
 | [`cronohash`](https://github.com/ScorpionCodeBr/cronohash) | Rust | Qua 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cronohash/actions/runs/52687891586) | ⏸️ aguardando 1ª execução | 0 |
 | [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52693998799) | ⏸️ aguardando 1ª execução | 0 |
