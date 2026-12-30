@@ -41,8 +41,8 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 
 <!-- PORTFOLIO-DASHBOARD:START -->
 - **Estado global (`control.json`):** 🟢 ATIVO
-- **Repositórios monitorados:** 21 · **CI verde:** 15/21 · **PRs `ai-auto-improve` abertos:** 0
-- **Última atualização:** `2026-12-30 18:38 UTC`
+- **Repositórios monitorados:** 21 · **CI verde:** 19/21 · **PRs `ai-auto-improve` abertos:** 0
+- **Última atualização:** `2026-12-30 19:05 UTC`
 
 | Repositório | Stack | Agenda (`cron`) | Último CI | Último AI Auto-Improve | PRs IA Abertos |
 | --- | --- | --- | --- | --- | :---: |
@@ -50,21 +50,21 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 | [`OnionCoin`](https://github.com/ScorpionCodeBr/OnionCoin) | Rust / Python / Lean 4 | Seg/Qui 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/OnionCoin/actions/runs/52814597668) | ⏸️ aguardando 1ª execução | 0 |
 | [`bank-proof`](https://github.com/ScorpionCodeBr/bank-proof) | Python / Go / C / JS / Lean 4 | Seg/Qui 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bank-proof/actions/runs/52814604962) | ⏸️ aguardando 1ª execução | 0 |
 | [`bitchem-niv`](https://github.com/ScorpionCodeBr/bitchem-niv) | Python | Ter/Sex 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bitchem-niv/actions/runs/52814611645) | ⏸️ aguardando 1ª execução | 0 |
-| [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python / Lean 4 | Ter/Sex 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52814619115) | [⏳ em execução (2026-12-30)](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52814785574) | 0 |
-| [`crono-campo`](https://github.com/ScorpionCodeBr/crono-campo) | Python | Ter/Sex 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52814625754) | [⏳ em execução (2026-12-30)](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52814779698) | 0 |
+| [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python / Lean 4 | Ter/Sex 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52814619115) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52819337891) | 0 |
+| [`crono-campo`](https://github.com/ScorpionCodeBr/crono-campo) | Python | Ter/Sex 05:00 UTC | [❌ falhou](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52819303805) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52819224566) | 0 |
 | [`cronohash`](https://github.com/ScorpionCodeBr/cronohash) | Python / Web Crypto | Qua/Sáb 07:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cronohash/actions/runs/52814632356) | ⏸️ aguardando 1ª execução | 0 |
-| [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua/Sáb 09:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52814641571) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypheraudio`](https://github.com/ScorpionCodeBr/cypheraudio) | Python / NSIS | Qua/Sáb 11:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/cypheraudio/actions/runs/52814648193) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypherlibrary`](https://github.com/ScorpionCodeBr/cypherlibrary) | Python / NSIS | Qui/Dom 07:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/cypherlibrary/actions/runs/52814655681) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypherstack`](https://github.com/ScorpionCodeBr/cypherstack) | Python / TS / NSIS | Qui/Dom 09:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/cypherstack/actions/runs/52814664234) | ⏸️ aguardando 1ª execução | 0 |
+| [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua/Sáb 09:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52815297843) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypheraudio`](https://github.com/ScorpionCodeBr/cypheraudio) | Python / NSIS | Qua/Sáb 11:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypheraudio/actions/runs/52814648193) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypherlibrary`](https://github.com/ScorpionCodeBr/cypherlibrary) | Python / NSIS | Qui/Dom 07:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherlibrary/actions/runs/52814655681) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypherstack`](https://github.com/ScorpionCodeBr/cypherstack) | Python / TS / NSIS | Qui/Dom 09:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherstack/actions/runs/52814664234) | ⏸️ aguardando 1ª execução | 0 |
 | [`cypherverify`](https://github.com/ScorpionCodeBr/cypherverify) | Python / Rust / C | Qui/Dom 11:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherverify/actions/runs/52814670945) | ⏸️ aguardando 1ª execução | 0 |
 | [`farol`](https://github.com/ScorpionCodeBr/farol) | Python | Sex/Seg 07:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/farol/actions/runs/52814676308) | ⏸️ aguardando 1ª execução | 0 |
 | [`forensic-email`](https://github.com/ScorpionCodeBr/forensic-email) | Python / NSIS / SLSA | Sex/Seg 09:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/forensic-email/actions/runs/52814683901) | ⏸️ aguardando 1ª execução | 0 |
 | [`multilateral-clearing-economy`](https://github.com/ScorpionCodeBr/multilateral-clearing-economy) | Python / JS | Sex/Seg 11:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/multilateral-clearing-economy/actions/runs/52814691100) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/multilateral-clearing-economy/actions/runs/52696174673) | 0 |
 | [`pix-mesh`](https://github.com/ScorpionCodeBr/pix-mesh) | Python / ESP32-S3 | Sáb/Ter 13:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/pix-mesh/actions/runs/52814697332) | ⏸️ aguardando 1ª execução | 0 |
-| [`resilientmesh-protocol`](https://github.com/ScorpionCodeBr/resilientmesh-protocol) | Python / Rust / ESP32-S3 | Sáb/Ter 15:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/resilientmesh-protocol/actions/runs/52814704303) | ⏸️ aguardando 1ª execução | 0 |
+| [`resilientmesh-protocol`](https://github.com/ScorpionCodeBr/resilientmesh-protocol) | Python / Rust / ESP32-S3 | Sáb/Ter 15:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/resilientmesh-protocol/actions/runs/52814704303) | ⏸️ aguardando 1ª execução | 0 |
 | [`satoshi-bench`](https://github.com/ScorpionCodeBr/satoshi-bench) | Python | Sáb/Ter 17:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-bench/actions/runs/52814711393) | ⏸️ aguardando 1ª execução | 0 |
-| [`satoshi-dollar`](https://github.com/ScorpionCodeBr/satoshi-dollar) | Python / Rust / Lean 4 | Dom/Qua 01:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/satoshi-dollar/actions/runs/52814569542) | ⏸️ aguardando 1ª execução | 0 |
-| [`satoshi-forex-dex`](https://github.com/ScorpionCodeBr/satoshi-forex-dex) | Python / Rust / Lean 4 | Dom/Qua 03:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/satoshi-forex-dex/actions/runs/52814576590) | ⏸️ aguardando 1ª execução | 0 |
+| [`satoshi-dollar`](https://github.com/ScorpionCodeBr/satoshi-dollar) | Python / Rust / Lean 4 | Dom/Qua 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-dollar/actions/runs/52814569542) | ⏸️ aguardando 1ª execução | 0 |
+| [`satoshi-forex-dex`](https://github.com/ScorpionCodeBr/satoshi-forex-dex) | Python / Rust / Lean 4 | Dom/Qua 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-forex-dex/actions/runs/52814576590) | ⏸️ aguardando 1ª execução | 0 |
 | [`satoshi-mirror`](https://github.com/ScorpionCodeBr/satoshi-mirror) | Python / Rust / Lean 4 | Dom/Qua 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-mirror/actions/runs/52814582311) | ⏸️ aguardando 1ª execução | 0 |
 <!-- PORTFOLIO-DASHBOARD:END -->
