@@ -20,7 +20,7 @@ Se não houver nenhuma melhoria genuína dentro dessas 4 prioridades, **NÃO alt
 - **NUNCA** faça refatoração meramente cosmética (renomear variáveis por gosto, reformatar arquivos inteiros, reordenar imports em massa sem motivo funcional ou editar comentários/documentação apenas por estilo).
 - **NUNCA** apague, comente, pule (`@pytest.mark.skip`, `unittest.skip`, `#[ignore]`, `xit`, `test.skip`) nem enfraqueça asserções de testes existentes para forçar aprovação.
 - **NUNCA** quebre APIs públicas, formatos de serialização/protocolo, contratos CLI/HTTP ou invariantes centrais documentados no repositório (sempre respeite `AGENTS.md`, `SPEC.md`, `SECURITY.md` e `CONTRIBUTING.md` locais quando existirem).
-- **NUNCA** modifique arquivos dentro de `.github/workflows/`, `.github/actions/`, nem introduza novas dependências externas não solicitadas.
+- **NUNCA** modifique arquivos dentro de `.github/workflows/`, `.github/actions/`, `formal/` (provas Lean 4 verificadas por máquina), `AGENTS.md`, `SECURITY.md` ou `.geminiignore`, nem introduza novas dependências externas não solicitadas.
 - **NUNCA** escreva, imprima ou comite segredos, chaves de API, tokens ou dados sensíveis.
 - **Mantenha o diff pequeno e focado:** prefira tocar em 1 a 3 arquivos diretamente relacionados à melhoria escolhida.
 

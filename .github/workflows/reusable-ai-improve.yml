@@ -48,11 +48,21 @@ on:
         required: false
         type: string
         default: ""
+      lean_file:
+        description: "Optional Lean 4.15.0 formal proof file to machine-check (zero sorry) before merge"
+        required: false
+        type: string
+        default: ""
       auto_merge:
-        description: "Enable GitHub auto-merge (--auto --squash) after CI passes"
+        description: "Enable autonomous squash merge when all verification gates pass (low risk, small diff)"
         required: false
         type: boolean
         default: false
+      auto_merge_max_files:
+        description: "Maximum changed files eligible for autonomous merge (larger diffs remain open for human review)"
+        required: false
+        type: number
+        default: 6
       gemini_model:
         description: "Gemini model name passed to Gemini CLI"
         required: false
@@ -178,6 +188,15 @@ jobs:
         with:
           version: ${{ inputs.foundry_version }}
 
+      - name: Set up Lean 4.15.0 (formal verification gate)
+        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && inputs.lean_file != ''
+        run: |
+          set -euo pipefail
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain leanprover/lean4:v4.15.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lean" --version
+
       - name: Resolve setup/lint/build/test commands
         id: cmds
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
@@ -284,12 +303,49 @@ jobs:
           LINT_CMD: ${{ steps.cmds.outputs.lint }}
           BUILD_CMD: ${{ steps.cmds.outputs.build }}
           TEST_CMD: ${{ steps.cmds.outputs.test }}
+          LEAN_FILE: ${{ inputs.lean_file }}
         run: |
           set -euo pipefail
           META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
           INSTR_FILE="$RUNNER_TEMP/merged-instructions.md"
           export AI_IMPROVE_META_FILE="$META_FILE"
           rm -f "$META_FILE"
+
+          enforce_guardrails() {
+            for p in ".github/workflows" ".github/actions" "formal"; do
+              if [ -d "$p" ]; then
+                git checkout -- "$p/" 2>/dev/null || true
+                git clean -fd "$p/" 2>/dev/null || true
+              fi
+            done
+            for f in "AGENTS.md" "SECURITY.md" ".geminiignore"; do
+              if [ -f "$f" ]; then
+                git checkout -- "$f" 2>/dev/null || true
+              fi
+            done
+          }
+
+          verify_lean() {
+            if [ -z "${LEAN_FILE:-}" ]; then
+              return 0
+            fi
+            if [ ! -f "$LEAN_FILE" ]; then
+              echo "Configured lean_file '${LEAN_FILE}' not found!" >&2
+              return 1
+            fi
+            if grep -nE '\b(sorry|admit)\b' "$LEAN_FILE"; then
+              echo "Found sorry/admit in ${LEAN_FILE}!" >&2
+              return 1
+            fi
+            local lean_out
+            lean_out="$(lean "$LEAN_FILE" 2>&1)"
+            echo "$lean_out"
+            if echo "$lean_out" | grep -q "sorryAx"; then
+              echo "Lean proof depends on sorryAx!" >&2
+              return 1
+            fi
+            return 0
+          }
 
           run_gemini() {
             local prompt_text="$1"
@@ -321,23 +377,19 @@ jobs:
           - Comando de lint: ${LINT_CMD:-"(nenhum)"}
           - Comando de build: ${BUILD_CMD:-"(nenhum)"}
           - Comando de testes: ${TEST_CMD}
+          - Prova formal Lean 4: ${LEAN_FILE:-"(nenhuma)"}
           - Arquivo de metadados temporário (fora do git): ${META_FILE}
 
           Tarefa:
           1. Inspecione o repositório e identifique a melhoria atômica mais valiosa segundo a hierarquia de prioridades.
           2. Implemente APENAS essa única melhoria, mantendo o diff pequeno, limpo e estritamente focado.
-          3. Não toque em .github/workflows/ nem enfraqueça testes existentes.
+          3. Não toque em .github/workflows/, formal/, AGENTS.md ou SECURITY.md, nem enfraqueça testes existentes.
           4. Escreva o resumo JSON em ${META_FILE}.
           EOF
           )"
 
           run_gemini "$INITIAL_PROMPT"
-
-          # Hard security guardrail: never allow AI to modify GitHub workflows
-          if [ -d ".github/workflows" ]; then
-            git checkout -- .github/workflows/ 2>/dev/null || true
-            git clean -fd .github/workflows/ 2>/dev/null || true
-          fi
+          enforce_guardrails
 
           # Step 4: Check if there is any concrete diff
           if [ -z "$(git status --porcelain)" ]; then
@@ -346,7 +398,7 @@ jobs:
             exit 0
           fi
 
-          # Step 5: Verify lint, build, and tests (max 2 self-correction attempts)
+          # Step 5: Verify lint, build, tests, and Lean 4 (max 2 self-correction attempts)
           VERIFY_LOG="$RUNNER_TEMP/verify.log"
           MAX_RETRIES=2
           PASSED="false"
@@ -373,6 +425,12 @@ jobs:
               fi
             fi
 
+            if [ -z "$FAILED_STAGE" ] && [ -n "${LEAN_FILE:-}" ]; then
+              if ! verify_lean >>"$VERIFY_LOG" 2>&1; then
+                FAILED_STAGE="lean4"
+              fi
+            fi
+
             if [ -z "$FAILED_STAGE" ]; then
               PASSED="true"
               break
@@ -382,7 +440,7 @@ jobs:
               ERROR_TAIL="$(tail -n 120 "$VERIFY_LOG")"
               RETRY_PROMPT="$(cat <<EOF
           A verificação falhou na etapa '${FAILED_STAGE}' (tentativa de correção $((attempt + 1)) de ${MAX_RETRIES}).
-          Corrija o problema mantendo a melhoria atômica. NUNCA apague, pule ou enfraqueça testes existentes, e NUNCA edite .github/workflows/.
+          Corrija o problema mantendo a melhoria atômica. NUNCA apague, pule ou enfraqueça testes existentes, e NUNCA edite .github/workflows/ ou formal/.
 
           Saída do erro:
           \`\`\`
@@ -391,10 +449,7 @@ jobs:
           EOF
           )"
               run_gemini "$RETRY_PROMPT"
-              if [ -d ".github/workflows" ]; then
-                git checkout -- .github/workflows/ 2>/dev/null || true
-                git clean -fd .github/workflows/ 2>/dev/null || true
-              fi
+              enforce_guardrails
             fi
           done
 
@@ -412,19 +467,20 @@ jobs:
 
           echo "has_changes=true" >> "$GITHUB_OUTPUT"
 
-      - name: Step 6 & 7 — Create branch, commit, open PR, and optionally enable auto-merge
+      - name: Step 6 & 7 — Create branch, commit, open PR, and autonomously merge if guardrails pass
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true' && steps.improve.outputs.has_changes == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           AUTO_MERGE: ${{ inputs.auto_merge }}
+          AUTO_MERGE_MAX_FILES: ${{ inputs.auto_merge_max_files }}
           LINT_CMD: ${{ steps.cmds.outputs.lint }}
           BUILD_CMD: ${{ steps.cmds.outputs.build }}
           TEST_CMD: ${{ steps.cmds.outputs.test }}
+          LEAN_FILE: ${{ inputs.lean_file }}
         run: |
           set -euo pipefail
           META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
           DATE_STAMP="$(date -u +%Y%m%d)"
-          DIFF_STAT="$(git diff --stat)"
 
           eval "$(python3 - "$META_FILE" <<'PY'
           import json, os, re, shlex, sys
@@ -461,6 +517,8 @@ jobs:
 
           git checkout -b "$BRANCH"
           git add -A
+          CHANGED_FILES="$(git diff --cached --name-only | wc -l | tr -d ' ')"
+          DIFF_STAT="$(git diff --cached --stat)"
           git commit -m "$PR_TITLE"
           git push -u origin "$BRANCH"
 
@@ -469,6 +527,11 @@ jobs:
             --color "0E8A16" \
             --description "Atomic automated improvement proposed by AI workflow" \
             --force || true
+
+          LEAN_STATUS="N/A"
+          if [ -n "${LEAN_FILE:-}" ]; then
+            LEAN_STATUS="\`${LEAN_FILE}\` — 100% aprovado (Lean 4.15.0, 0 sorry)"
+          fi
 
           PR_BODY_FILE="$RUNNER_TEMP/pr-body.md"
           cat > "$PR_BODY_FILE" <<EOF
@@ -487,9 +550,10 @@ jobs:
           - **Lint:** \`${LINT_CMD:-"N/A"}\` — aprovado.
           - **Build:** \`${BUILD_CMD:-"N/A"}\` — aprovado.
           - **Testes:** \`${TEST_CMD}\` — 100% aprovado.
+          - **Lean 4:** ${LEAN_STATUS}
 
           ## Nível de risco
-          **${RISK_LEVEL}** — alteração atômica verificada automaticamente; workflows não modificados e nenhum teste existente removido ou enfraquecido.
+          **${RISK_LEVEL}** (${CHANGED_FILES} arquivo(s) alterado(s)) — alteração atômica verificada automaticamente; workflows, provas formais (\`formal/\`) e políticas de segurança não modificados; nenhum teste existente removido ou enfraquecido.
           EOF
 
           PR_URL="$(gh pr create \
@@ -502,5 +566,23 @@ jobs:
           echo "Opened PR: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${AUTO_MERGE}" = "true" ]; then
-            gh pr merge "$PR_URL" --auto --squash || echo "Auto-merge could not be enabled (verify repository auto-merge setting)." >> "$GITHUB_STEP_SUMMARY"
+            RISK_LOWER="$(echo "${RISK_LEVEL}" | tr '[:upper:]' '[:lower:]')"
+            if [ "${CHANGED_FILES}" -le "${AUTO_MERGE_MAX_FILES}" ] && { [ "${RISK_LOWER}" = "baixo" ] || [ "${RISK_LOWER}" = "low" ]; }; then
+              echo "Autonomous merge guardrails satisfied (risk=${RISK_LEVEL}, files=${CHANGED_FILES}/${AUTO_MERGE_MAX_FILES})." >> "$GITHUB_STEP_SUMMARY"
+              if gh pr merge "$PR_URL" --auto --squash --delete-branch 2>/tmp/merge_err.log; then
+                echo "Auto-merge enabled via GitHub branch protection: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
+              else
+                # Repository has no blocking branch protection checks; all verification gates already passed above.
+                sleep 3
+                if gh pr merge "$PR_URL" --squash --delete-branch; then
+                  echo "Autonomously squash-merged after full verification: ${PR_URL}" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  cat /tmp/merge_err.log >&2 || true
+                  echo "PR left open for manual review because merge could not complete automatically." >> "$GITHUB_STEP_SUMMARY"
+                fi
+              fi
+            else
+              gh pr comment "$PR_URL" --body "Auto-merge retido por trava de segurança (risco=\`${RISK_LEVEL}\`, arquivos=\`${CHANGED_FILES}\`, limite=\`${AUTO_MERGE_MAX_FILES}\`). PR pronto para revisão humana." || true
+              echo "Auto-merge held for human review (risk=${RISK_LEVEL}, files=${CHANGED_FILES}/${AUTO_MERGE_MAX_FILES})." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
