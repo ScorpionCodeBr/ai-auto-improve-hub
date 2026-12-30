@@ -280,6 +280,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ inputs.gemini_model }}
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
           LINT_CMD: ${{ steps.cmds.outputs.lint }}
           BUILD_CMD: ${{ steps.cmds.outputs.build }}
           TEST_CMD: ${{ steps.cmds.outputs.test }}
