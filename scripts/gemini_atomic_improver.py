@@ -167,28 +167,40 @@ def call_gemini_json(
 
 def call_with_fallbacks(api_key: str, primary_model: str, prompt: str) -> dict:
     models = [primary_model]
-    for fb in ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.8-flash"):
+    for fb in ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"):
         if fb not in models:
             models.append(fb)
 
     last_err: Exception | None = None
     for idx, model in enumerate(models):
-        for attempt in range(2):
+        max_attempts = 4 if idx == 0 else 2
+        for attempt in range(max_attempts):
             try:
-                print(f"Calling Gemini REST API with model: {model} (attempt {attempt + 1})", file=sys.stderr)
-                return call_gemini_json(api_key, model, prompt)
+                print(
+                    f"Calling Gemini REST API with model: {model} (attempt {attempt + 1}/{max_attempts})",
+                    file=sys.stderr,
+                )
+                return call_gemini_json(api_key, model, prompt, timeout_sec=60)
             except urllib.error.HTTPError as exc:
                 err_body = exc.read().decode("utf-8", errors="replace")[:400]
                 last_err = RuntimeError(f"HTTP {exc.code} on {model}: {err_body}")
                 print(str(last_err), file=sys.stderr)
-                if exc.code == 429 and attempt == 0 and idx == 0:
+                if exc.code == 429 and attempt < max_attempts - 1 and idx == 0:
                     print("Rate limited (429); sleeping 65s for TPM reset...", file=sys.stderr)
                     time.sleep(65)
+                    continue
+                if exc.code in (500, 502, 503, 504) and attempt < max_attempts - 1:
+                    delay = 10 * (attempt + 1)
+                    print(f"Transient HTTP {exc.code}; retrying in {delay}s...", file=sys.stderr)
+                    time.sleep(delay)
                     continue
                 break
             except (urllib.error.URLError, TimeoutError, ValueError, TypeError, RuntimeError, OSError) as exc:
                 last_err = exc
                 print(f"Error on {model}: {exc}", file=sys.stderr)
+                if attempt < max_attempts - 1 and idx == 0:
+                    time.sleep(10)
+                    continue
                 break
     raise RuntimeError(f"All Gemini models failed: {last_err}")
 
