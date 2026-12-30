@@ -1,0 +1,35 @@
+name: Hub CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test & lint tools
+        run: python -m pip install pytest pyyaml ruff
+      - name: Validate workflow YAML syntax and control.json
+        run: |
+          python -c '
+          import glob, json, yaml
+          json.load(open("control.json", encoding="utf-8"))
+          for p in sorted(glob.glob(".github/workflows/*.yml")):
+              yaml.safe_load(open(p, encoding="utf-8"))
+              print("YAML OK:", p)
+          '
+      - name: Lint and run unit tests
+        run: |
+          ruff check scripts tests
+          PYTHONPATH=. pytest -q

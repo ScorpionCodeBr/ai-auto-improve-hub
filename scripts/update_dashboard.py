@@ -14,7 +14,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 OWNER = os.environ.get("GH_OWNER", "ScorpionCodeBr")
@@ -59,7 +59,7 @@ def _resolve_token() -> str:
             ["gh", "auth", "token"], text=True, stderr=subprocess.DEVNULL, timeout=5
         )
         return out.strip()
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return ""
 
 
@@ -81,7 +81,7 @@ def _api_get(path: str, token: str) -> dict | list | None:
             return None
         print(f"Warning: GET {path} failed with HTTP {exc.code}", file=sys.stderr)
         return None
-    except Exception as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         print(f"Warning: GET {path} failed: {exc}", file=sys.stderr)
         return None
 
@@ -173,14 +173,14 @@ def _read_pause_status() -> str:
         if data.get("paused"):
             reason = data.get("reason") or "pausado manualmente"
             return f"⏸️ PAUSADO ({reason})"
-    except Exception:
-        pass
+    except (OSError, ValueError) as exc:
+        print(f"Warning: could not parse control.json: {exc}", file=sys.stderr)
     return "🟢 ATIVO"
 
 
 def build_dashboard(token: str) -> str:
     rows = [_inspect_repo(repo, stack, sched, token) for repo, stack, sched in REPOS]
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     pause_state = _read_pause_status()
     ci_green = sum(int(r["ci_ok"]) for r in rows)
     total_prs = sum(int(r["pr_count"]) for r in rows)
