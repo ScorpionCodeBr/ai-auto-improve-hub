@@ -57,7 +57,7 @@ on:
         description: "Gemini model name passed to Gemini CLI"
         required: false
         type: string
-        default: "gemini-2.5-pro"
+        default: "gemini-3.8-flash"
       hub_repo:
         description: "Central hub repository (owner/repo) for global pause flag and instructions"
         required: false
@@ -279,7 +279,7 @@ jobs:
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ inputs.gemini_model }}
+          REQUESTED_GEMINI_MODEL: ${{ inputs.gemini_model }}
           GEMINI_CLI_TRUST_WORKSPACE: "true"
           LINT_CMD: ${{ steps.cmds.outputs.lint }}
           BUILD_CMD: ${{ steps.cmds.outputs.build }}
@@ -293,9 +293,12 @@ jobs:
 
           run_gemini() {
             local prompt_text="$1"
-            if ! gemini --model "$GEMINI_MODEL" --yolo -p "$prompt_text" </dev/null; then
-              gemini --yolo -p "$prompt_text" </dev/null
+            if [ -n "${REQUESTED_GEMINI_MODEL:-}" ]; then
+              if gemini --model "$REQUESTED_GEMINI_MODEL" --yolo -p "$prompt_text" </dev/null; then
+                return 0
+              fi
             fi
+            env -u GEMINI_MODEL gemini --yolo -p "$prompt_text" </dev/null
           }
 
           INSTRUCTIONS="$(cat "$INSTR_FILE")"
