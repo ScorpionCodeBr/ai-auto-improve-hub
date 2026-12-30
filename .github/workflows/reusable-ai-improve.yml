@@ -294,11 +294,12 @@ jobs:
           run_gemini() {
             local prompt_text="$1"
             if [ -n "${REQUESTED_GEMINI_MODEL:-}" ]; then
-              if gemini --model "$REQUESTED_GEMINI_MODEL" --yolo -p "$prompt_text" </dev/null; then
+              if timeout 240 gemini --model "$REQUESTED_GEMINI_MODEL" --yolo -p "$prompt_text" </dev/null; then
                 return 0
               fi
+              echo "Primary model ${REQUESTED_GEMINI_MODEL} failed or timed out; falling back to Gemini CLI default routing..." >&2
             fi
-            env -u GEMINI_MODEL gemini --yolo -p "$prompt_text" </dev/null
+            env -u GEMINI_MODEL timeout 240 gemini --yolo -p "$prompt_text" </dev/null
           }
 
           INSTRUCTIONS="$(cat "$INSTR_FILE")"
