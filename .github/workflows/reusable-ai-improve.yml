@@ -267,7 +267,7 @@ jobs:
             exit 1
           fi
 
-      - name: Step 2 — Fetch global instructions and merge with local repo rules
+      - name: Step 2 — Fetch global instructions, improver engine, and merge local repo rules
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
         env:
           HUB_REPO: ${{ inputs.hub_repo }}
@@ -278,28 +278,23 @@ jobs:
           curl -fsSL --max-time 20 \
             "https://raw.githubusercontent.com/${HUB_REPO}/${HUB_REF}/.github/ai-improver-instructions.md" \
             -o "$INSTR_FILE"
+          curl -fsSL --max-time 20 \
+            "https://raw.githubusercontent.com/${HUB_REPO}/${HUB_REF}/scripts/gemini_atomic_improver.py" \
+            -o "$RUNNER_TEMP/gemini_atomic_improver.py"
 
           for local_doc in ".github/ai-improver-instructions.md" "AGENTS.md" "CONTRIBUTING.md" "SECURITY.md"; do
             if [ -f "$local_doc" ]; then
               printf '\n\n---\n# Regras locais do repositório (%s)\n\n' "$local_doc" >> "$INSTR_FILE"
-              head -c 24000 "$local_doc" >> "$INSTR_FILE"
+              head -c 12000 "$local_doc" >> "$INSTR_FILE"
             fi
           done
 
-      - name: Install Gemini CLI
-        if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
-        run: |
-          set -euo pipefail
-          npm install -g @google/gemini-cli
-          gemini --version || true
-
-      - name: Step 3, 4 & 5 — Run Gemini CLI for one atomic improvement and verify (max 2 retries)
+      - name: Step 3, 4 & 5 — Run low-token Gemini API improver and verify (max 2 retries)
         id: improve
         if: steps.guard.outputs.skip != 'true' && steps.pr_cap.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           REQUESTED_GEMINI_MODEL: ${{ inputs.gemini_model }}
-          GEMINI_CLI_TRUST_WORKSPACE: "true"
           LINT_CMD: ${{ steps.cmds.outputs.lint }}
           BUILD_CMD: ${{ steps.cmds.outputs.build }}
           TEST_CMD: ${{ steps.cmds.outputs.test }}
@@ -308,8 +303,9 @@ jobs:
           set -euo pipefail
           META_FILE="$RUNNER_TEMP/ai-improve-meta.json"
           INSTR_FILE="$RUNNER_TEMP/merged-instructions.md"
-          export AI_IMPROVE_META_FILE="$META_FILE"
-          rm -f "$META_FILE"
+          IMPROVER="$RUNNER_TEMP/gemini_atomic_improver.py"
+          RETRY_ERR_FILE="$RUNNER_TEMP/retry-error.txt"
+          rm -f "$META_FILE" "$RETRY_ERR_FILE"
 
           enforce_guardrails() {
             for p in ".github/workflows" ".github/actions" "formal"; do
@@ -347,60 +343,24 @@ jobs:
             return 0
           }
 
-          run_gemini() {
-            local prompt_text="$1"
-            local primary="${REQUESTED_GEMINI_MODEL:-gemini-3.5-flash-lite}"
-            echo "Running Gemini CLI with primary model: ${primary}" >&2
-            if env -u GEMINI_MODEL timeout 240 gemini --model "$primary" --yolo -p "$prompt_text" </dev/null; then
-              return 0
+          run_improver() {
+            local err_arg=()
+            if [ -s "$RETRY_ERR_FILE" ]; then
+              err_arg=(--retry-error-file "$RETRY_ERR_FILE")
             fi
-            echo "Primary model ${primary} failed or hit rate limit; waiting 65s for TPM window reset and retrying once..." >&2
-            sleep 65
-            if env -u GEMINI_MODEL timeout 240 gemini --model "$primary" --yolo -p "$prompt_text" </dev/null; then
-              return 0
-            fi
-            for fallback in "gemini-3.8-flash" "gemini-4-hydrogen"; do
-              if [ "$fallback" != "$primary" ]; then
-                echo "Trying fallback model: ${fallback}" >&2
-                if env -u GEMINI_MODEL timeout 120 gemini --model "$fallback" --yolo -p "$prompt_text" </dev/null; then
-                  return 0
-                fi
-                echo "Model ${fallback} failed or timed out; trying next fallback..." >&2
-              fi
-            done
-            return 1
+            python3 "$IMPROVER" \
+              --instructions-file "$INSTR_FILE" \
+              --meta-file "$META_FILE" \
+              --model "${REQUESTED_GEMINI_MODEL:-gemini-3.5-flash-lite}" \
+              --repo-name "${GITHUB_REPOSITORY}" \
+              --lint-cmd "${LINT_CMD}" \
+              --build-cmd "${BUILD_CMD}" \
+              --test-cmd "${TEST_CMD}" \
+              --lean-file "${LEAN_FILE:-}" \
+              "${err_arg[@]}"
           }
 
-          INSTRUCTIONS="$(cat "$INSTR_FILE")"
-          REPO_TREE="$(git ls-files | grep -Ev '^(lib/|node_modules/|dist/|build/|target/)' | head -n 80)"
-          RECENT_COMMITS="$(git log -n 5 --oneline)"
-          INITIAL_PROMPT="$(cat <<EOF
-          $INSTRUCTIONS
-
-          Contexto de execução:
-          - Repositório: ${GITHUB_REPOSITORY}
-          - Comando de lint: ${LINT_CMD:-"(nenhum)"}
-          - Comando de build: ${BUILD_CMD:-"(nenhum)"}
-          - Comando de testes: ${TEST_CMD}
-          - Prova formal Lean 4: ${LEAN_FILE:-"(nenhuma)"}
-          - Arquivo de metadados temporário (fora do git): ${META_FILE}
-
-          Últimos commits:
-          ${RECENT_COMMITS}
-
-          Arquivos do repositório (resumo):
-          ${REPO_TREE}
-
-          Tarefa e Orçamento de Tokens (Free Tier 250k TPM):
-          1. Use a lista acima para ir direto ao ponto: leia NO MÁXIMO 2 arquivos relevantes.
-          2. Implemente APENAS UMA melhoria atômica, pequena e de risco baixo (1–2 arquivos).
-          3. NÃO execute comandos de lint, build, pytest/cargo/forge ou git dentro do agente — o workflow executa todas as verificações automaticamente logo após você encerrar.
-          4. Não toque em .github/workflows/, formal/, AGENTS.md ou SECURITY.md, nem enfraqueça testes existentes.
-          5. Grave o resumo JSON em ${META_FILE} e encerre imediatamente.
-          EOF
-          )"
-
-          run_gemini "$INITIAL_PROMPT"
+          run_improver
           enforce_guardrails
 
           # Step 4: Check if there is any concrete diff
@@ -449,19 +409,20 @@ jobs:
             fi
 
             if [ "$attempt" -lt "$MAX_RETRIES" ]; then
-              ERROR_TAIL="$(tail -n 120 "$VERIFY_LOG")"
-              RETRY_PROMPT="$(cat <<EOF
-          A verificação falhou na etapa '${FAILED_STAGE}' (tentativa de correção $((attempt + 1)) de ${MAX_RETRIES}).
-          Corrija o problema mantendo a melhoria atômica. NUNCA apague, pule ou enfraqueça testes existentes, e NUNCA edite .github/workflows/ ou formal/.
-
-          Saída do erro:
-          \`\`\`
-          ${ERROR_TAIL}
-          \`\`\`
-          EOF
-          )"
-              run_gemini "$RETRY_PROMPT"
+              {
+                echo "Falha na etapa '${FAILED_STAGE}' (tentativa $((attempt + 1)) de ${MAX_RETRIES}):"
+                tail -n 100 "$VERIFY_LOG"
+              } > "$RETRY_ERR_FILE"
+              # Revert tracked files cleanly before retry (without removing installed deps like lib/)
+              git checkout -- .
+              rm -f "$META_FILE"
+              run_improver
               enforce_guardrails
+              if [ -z "$(git status --porcelain)" ]; then
+                echo "has_changes=false" >> "$GITHUB_OUTPUT"
+                echo "Model opted out after verification retry. Exiting cleanly without opening a PR." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
             fi
           done
 
