@@ -42,18 +42,18 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 <!-- PORTFOLIO-DASHBOARD:START -->
 - **Estado global (`control.json`):** 🟢 ATIVO
 - **Repositórios monitorados:** 21 · **CI verde:** 19/21 · **PRs `ai-auto-improve` abertos:** 0
-- **Última atualização:** `2026-12-30 19:05 UTC`
+- **Última atualização:** `2026-12-30 19:22 UTC`
 
 | Repositório | Stack | Agenda (`cron`) | Último CI | Último AI Auto-Improve | PRs IA Abertos |
 | --- | --- | --- | --- | --- | :---: |
 | [`BTC-2140`](https://github.com/ScorpionCodeBr/BTC-2140) | Rust | Seg/Qui 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/BTC-2140/actions/runs/52814589965) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/BTC-2140/actions/runs/52693904975) | 0 |
-| [`OnionCoin`](https://github.com/ScorpionCodeBr/OnionCoin) | Rust / Python / Lean 4 | Seg/Qui 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/OnionCoin/actions/runs/52814597668) | ⏸️ aguardando 1ª execução | 0 |
+| [`OnionCoin`](https://github.com/ScorpionCodeBr/OnionCoin) | Rust / Python / Lean 4 | Seg/Qui 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/OnionCoin/actions/runs/52814597668) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/OnionCoin/actions/runs/52822155124) | 0 |
 | [`bank-proof`](https://github.com/ScorpionCodeBr/bank-proof) | Python / Go / C / JS / Lean 4 | Seg/Qui 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bank-proof/actions/runs/52814604962) | ⏸️ aguardando 1ª execução | 0 |
 | [`bitchem-niv`](https://github.com/ScorpionCodeBr/bitchem-niv) | Python | Ter/Sex 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bitchem-niv/actions/runs/52814611645) | ⏸️ aguardando 1ª execução | 0 |
 | [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python / Lean 4 | Ter/Sex 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52814619115) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52819337891) | 0 |
 | [`crono-campo`](https://github.com/ScorpionCodeBr/crono-campo) | Python | Ter/Sex 05:00 UTC | [❌ falhou](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52819303805) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52819224566) | 0 |
 | [`cronohash`](https://github.com/ScorpionCodeBr/cronohash) | Python / Web Crypto | Qua/Sáb 07:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cronohash/actions/runs/52814632356) | ⏸️ aguardando 1ª execução | 0 |
-| [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua/Sáb 09:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52815297843) | ⏸️ aguardando 1ª execução | 0 |
+| [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua/Sáb 09:00 UTC | [❔ pending](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52822153124) | ⏸️ aguardando 1ª execução | 0 |
 | [`cypheraudio`](https://github.com/ScorpionCodeBr/cypheraudio) | Python / NSIS | Qua/Sáb 11:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypheraudio/actions/runs/52814648193) | ⏸️ aguardando 1ª execução | 0 |
 | [`cypherlibrary`](https://github.com/ScorpionCodeBr/cypherlibrary) | Python / NSIS | Qui/Dom 07:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherlibrary/actions/runs/52814655681) | ⏸️ aguardando 1ª execução | 0 |
 | [`cypherstack`](https://github.com/ScorpionCodeBr/cypherstack) | Python / TS / NSIS | Qui/Dom 09:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherstack/actions/runs/52814664234) | ⏸️ aguardando 1ª execução | 0 |
