@@ -41,8 +41,8 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 
 <!-- PORTFOLIO-DASHBOARD:START -->
 - **Estado global (`control.json`):** 🟢 ATIVO
-- **Repositórios monitorados:** 21 · **CI verde:** 20/21 · **PRs `ai-auto-improve` abertos:** 0
-- **Última atualização:** `2026-12-30 07:12 UTC`
+- **Repositórios monitorados:** 21 · **CI verde:** 17/21 · **PRs `ai-auto-improve` abertos:** 0
+- **Última atualização:** `2026-12-30 07:31 UTC`
 
 | Repositório | Stack | Agenda (`cron`) | Último CI | Último AI Auto-Improve | PRs IA Abertos |
 | --- | --- | --- | --- | --- | :---: |
@@ -50,20 +50,20 @@ $env:GEMINI_API_KEY = "sua-chave-gemini"
 | [`OnionCoin`](https://github.com/ScorpionCodeBr/OnionCoin) | Rust / Python | Seg 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/OnionCoin/actions/runs/52700717620) | ⏸️ aguardando 1ª execução | 0 |
 | [`bank-proof`](https://github.com/ScorpionCodeBr/bank-proof) | Python / Go / C / JS / Lean | Seg 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bank-proof/actions/runs/52700302878) | ⏸️ aguardando 1ª execução | 0 |
 | [`bitchem-niv`](https://github.com/ScorpionCodeBr/bitchem-niv) | Python | Ter 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/bitchem-niv/actions/runs/52687864210) | ⏸️ aguardando 1ª execução | 0 |
-| [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python | Ter 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52700320102) | [❌ falhou (2026-12-30)](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52696357916) | 0 |
-| [`crono-campo`](https://github.com/ScorpionCodeBr/crono-campo) | Python | Ter 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52687882830) | ⏸️ aguardando 1ª execução | 0 |
-| [`cronohash`](https://github.com/ScorpionCodeBr/cronohash) | Rust | Qua 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cronohash/actions/runs/52700726822) | ⏸️ aguardando 1ª execução | 0 |
-| [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua 03:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52700896566) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypheraudio`](https://github.com/ScorpionCodeBr/cypheraudio) | Python | Qua 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypheraudio/actions/runs/52688145310) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypherlibrary`](https://github.com/ScorpionCodeBr/cypherlibrary) | Python | Qui 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherlibrary/actions/runs/52688116453) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypherstack`](https://github.com/ScorpionCodeBr/cypherstack) | Python | Qui 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherstack/actions/runs/52688135437) | ⏸️ aguardando 1ª execução | 0 |
-| [`cypherverify`](https://github.com/ScorpionCodeBr/cypherverify) | Python / Rust / C | Qui 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherverify/actions/runs/52687912770) | ⏸️ aguardando 1ª execução | 0 |
-| [`farol`](https://github.com/ScorpionCodeBr/farol) | Python | Sex 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/farol/actions/runs/52687921605) | ⏸️ aguardando 1ª execução | 0 |
-| [`forensic-email`](https://github.com/ScorpionCodeBr/forensic-email) | Python | Sex 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/forensic-email/actions/runs/52687930401) | ⏸️ aguardando 1ª execução | 0 |
+| [`btcdown-inverse-token`](https://github.com/ScorpionCodeBr/btcdown-inverse-token) | Solidity (Foundry) / Python | Ter 03:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52703499778) | [❌ falhou (2026-12-30)](https://github.com/ScorpionCodeBr/btcdown-inverse-token/actions/runs/52702556458) | 0 |
+| [`crono-campo`](https://github.com/ScorpionCodeBr/crono-campo) | Python | Ter 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/crono-campo/actions/runs/52702784859) | ⏸️ aguardando 1ª execução | 0 |
+| [`cronohash`](https://github.com/ScorpionCodeBr/cronohash) | Rust | Qua 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cronohash/actions/runs/52702375157) | ⏸️ aguardando 1ª execução | 0 |
+| [`crypto-trading-robot-simulator`](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator) | Python | Qua 03:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/crypto-trading-robot-simulator/actions/runs/52702077007) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypheraudio`](https://github.com/ScorpionCodeBr/cypheraudio) | Python | Qua 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypheraudio/actions/runs/52702083617) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypherlibrary`](https://github.com/ScorpionCodeBr/cypherlibrary) | Python | Qui 01:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/cypherlibrary/actions/runs/52703248502) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypherstack`](https://github.com/ScorpionCodeBr/cypherstack) | Python | Qui 03:00 UTC | [⏳ em execução](https://github.com/ScorpionCodeBr/cypherstack/actions/runs/52703255569) | ⏸️ aguardando 1ª execução | 0 |
+| [`cypherverify`](https://github.com/ScorpionCodeBr/cypherverify) | Python / Rust / C | Qui 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/cypherverify/actions/runs/52702747522) | ⏸️ aguardando 1ª execução | 0 |
+| [`farol`](https://github.com/ScorpionCodeBr/farol) | Python | Sex 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/farol/actions/runs/52702239375) | ⏸️ aguardando 1ª execução | 0 |
+| [`forensic-email`](https://github.com/ScorpionCodeBr/forensic-email) | Python | Sex 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/forensic-email/actions/runs/52701006242) | ⏸️ aguardando 1ª execução | 0 |
 | [`multilateral-clearing-economy`](https://github.com/ScorpionCodeBr/multilateral-clearing-economy) | Python / JS | Sex 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/multilateral-clearing-economy/actions/runs/52699784919) | [✅ verde (2026-12-30)](https://github.com/ScorpionCodeBr/multilateral-clearing-economy/actions/runs/52696174673) | 0 |
-| [`pix-mesh`](https://github.com/ScorpionCodeBr/pix-mesh) | Python | Sáb 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/pix-mesh/actions/runs/52700769574) | ⏸️ aguardando 1ª execução | 0 |
-| [`resilientmesh-protocol`](https://github.com/ScorpionCodeBr/resilientmesh-protocol) | Python / Rust | Sáb 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/resilientmesh-protocol/actions/runs/52687956189) | ⏸️ aguardando 1ª execução | 0 |
-| [`satoshi-bench`](https://github.com/ScorpionCodeBr/satoshi-bench) | Python | Sáb 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-bench/actions/runs/52687963754) | ⏸️ aguardando 1ª execução | 0 |
+| [`pix-mesh`](https://github.com/ScorpionCodeBr/pix-mesh) | Python | Sáb 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/pix-mesh/actions/runs/52702516237) | ⏸️ aguardando 1ª execução | 0 |
+| [`resilientmesh-protocol`](https://github.com/ScorpionCodeBr/resilientmesh-protocol) | Python / Rust | Sáb 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/resilientmesh-protocol/actions/runs/52702556253) | ⏸️ aguardando 1ª execução | 0 |
+| [`satoshi-bench`](https://github.com/ScorpionCodeBr/satoshi-bench) | Python | Sáb 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-bench/actions/runs/52702741222) | ⏸️ aguardando 1ª execução | 0 |
 | [`satoshi-dollar`](https://github.com/ScorpionCodeBr/satoshi-dollar) | Solidity / Python | Dom 01:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-dollar/actions/runs/52687973085) | ⏸️ aguardando 1ª execução | 0 |
 | [`satoshi-forex-dex`](https://github.com/ScorpionCodeBr/satoshi-forex-dex) | Solidity / Python | Dom 03:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-forex-dex/actions/runs/52687985044) | ⏸️ aguardando 1ª execução | 0 |
 | [`satoshi-mirror`](https://github.com/ScorpionCodeBr/satoshi-mirror) | Python | Dom 05:00 UTC | [✅ verde](https://github.com/ScorpionCodeBr/satoshi-mirror/actions/runs/52687995302) | ⏸️ aguardando 1ª execução | 0 |
