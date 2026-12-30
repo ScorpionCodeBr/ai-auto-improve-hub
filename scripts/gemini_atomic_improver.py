@@ -161,7 +161,7 @@ def call_gemini_json(
             raw_text = raw_text[:-3].strip()
     parsed = json.loads(raw_text)
     if not isinstance(parsed, dict):
-        raise RuntimeError("Gemini response JSON root must be an object")
+        raise TypeError("Gemini response JSON root must be an object")
     return parsed
 
 
@@ -186,7 +186,7 @@ def call_with_fallbacks(api_key: str, primary_model: str, prompt: str) -> dict:
                     time.sleep(65)
                     continue
                 break
-            except Exception as exc:
+            except (urllib.error.URLError, TimeoutError, ValueError, TypeError, RuntimeError, OSError) as exc:
                 last_err = exc
                 print(f"Error on {model}: {exc}", file=sys.stderr)
                 break
@@ -196,7 +196,7 @@ def call_with_fallbacks(api_key: str, primary_model: str, prompt: str) -> dict:
 def apply_edits(repo_root: Path, edits: list[dict]) -> list[str]:
     applied: list[str] = []
     if not isinstance(edits, list):
-        raise ValueError("'edits' must be a list")
+        raise TypeError("'edits' must be a list")
 
     root_resolved = repo_root.resolve()
     for edit in edits:
