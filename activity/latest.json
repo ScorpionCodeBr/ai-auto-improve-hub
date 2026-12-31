@@ -1,0 +1,114 @@
+{
+ "items": [
+  {
+   "repo": "ai-auto-improve-hub",
+   "number": 3,
+   "kind": "issue",
+   "title": "Portfolio audit: prioritize security, reproducibility and cross-project integration",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-31T02:39:09Z",
+   "updated_at": "2026-12-31T02:42:48Z",
+   "url": "https://github.com/ScorpionCodeBr/ai-auto-improve-hub/issues/3"
+  },
+  {
+   "repo": "cypheraudio",
+   "number": 3,
+   "kind": "issue",
+   "title": "Review the Portuguese manual for plain language (one section is enough)",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:37Z",
+   "updated_at": "2026-12-26T02:38:49Z",
+   "url": "https://github.com/ScorpionCodeBr/cypheraudio/issues/3"
+  },
+  {
+   "repo": "cypheraudio",
+   "number": 4,
+   "kind": "issue",
+   "title": "Test the Windows installer on a real machine and report the result",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:40Z",
+   "updated_at": "2026-12-17T08:52:40Z",
+   "url": "https://github.com/ScorpionCodeBr/cypheraudio/issues/4"
+  },
+  {
+   "repo": "cypheraudio",
+   "number": 5,
+   "kind": "issue",
+   "title": "Suggest one public-domain or CC0 recording, with provenance",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:43Z",
+   "updated_at": "2026-12-17T08:52:43Z",
+   "url": "https://github.com/ScorpionCodeBr/cypheraudio/issues/5"
+  },
+  {
+   "repo": "cypheraudio",
+   "number": 6,
+   "kind": "issue",
+   "title": "Improve the in-app help / first-run wording where a new user gets stuck",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:46Z",
+   "updated_at": "2026-12-17T08:52:46Z",
+   "url": "https://github.com/ScorpionCodeBr/cypheraudio/issues/6"
+  },
+  {
+   "repo": "cypherlibrary",
+   "number": 2,
+   "kind": "issue",
+   "title": "Translate the README top into another language",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:27Z",
+   "updated_at": "2026-12-24T14:08:47Z",
+   "url": "https://github.com/ScorpionCodeBr/cypherlibrary/issues/2"
+  },
+  {
+   "repo": "cypherlibrary",
+   "number": 3,
+   "kind": "issue",
+   "title": "Test the Windows installer on a real machine and report friction",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:31Z",
+   "updated_at": "2026-12-17T08:52:31Z",
+   "url": "https://github.com/ScorpionCodeBr/cypherlibrary/issues/3"
+  },
+  {
+   "repo": "cypherlibrary",
+   "number": 4,
+   "kind": "issue",
+   "title": "Propose one public-domain classic with full provenance",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:33Z",
+   "updated_at": "2026-12-17T08:52:33Z",
+   "url": "https://github.com/ScorpionCodeBr/cypherlibrary/issues/4"
+  },
+  {
+   "repo": "cypherlibrary",
+   "number": 5,
+   "kind": "issue",
+   "title": "Rewrite one confusing help passage in plain language",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-17T08:52:36Z",
+   "updated_at": "2026-12-17T08:52:36Z",
+   "url": "https://github.com/ScorpionCodeBr/cypherlibrary/issues/5"
+  },
+  {
+   "repo": "satoshi-dollar",
+   "number": 9,
+   "kind": "pull_request",
+   "title": "chore(deps): update sha2 0.11 & bitcoin 0.32.103, align secp256k1 0.31 with musig2 0.4",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-31T01:57:07Z",
+   "updated_at": "2026-12-31T01:57:07Z",
+   "url": "https://github.com/ScorpionCodeBr/satoshi-dollar/pull/9"
+  },
+  {
+   "repo": "satoshi-mirror",
+   "number": 8,
+   "kind": "pull_request",
+   "title": "fix(vault): restore secp256k1 0.31 compat with musig2 0.4 and add Rust tests to CI",
+   "author": "ScorpionCodeBr",
+   "created_at": "2026-12-31T02:01:27Z",
+   "updated_at": "2026-12-31T02:01:27Z",
+   "url": "https://github.com/ScorpionCodeBr/satoshi-mirror/pull/8"
+  }
+ ]
+}
