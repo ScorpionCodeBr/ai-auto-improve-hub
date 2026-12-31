@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Deterministic GitHub activity watch for the ScorpionCodeBr portfolio.
+
+Runs inside GitHub Actions (ai-auto-improve-hub). Polls open issues and
+pull requests across all public portfolio repos, keeps a seen-state in
+activity/seen.json (committed back by the workflow), writes the current
+open-items snapshot to activity/latest.json, and, when a NEW item from
+someone other than the owner appears, writes activity/alert.md for the
+workflow to open as a notification issue in this hub repo.
+
+No AI, no secrets beyond the workflow's own GITHUB_TOKEN, no personal
+data: only public GitHub metadata (repo, number, title, author, dates,
+URL). Fail-closed: any API error aborts with a nonzero exit so the run
+turns red instead of silently recording a partial watch.
+"""
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+OWNER = "ScorpionCodeBr"
+REPOS = [
+    "BTC-2140", "ai-auto-improve-hub", "bank-proof", "bitchem-niv",
+    "btc-arb", "btcdown-inverse-token", "crono-campo", "cronohash",
+    "cypheraudio", "cypherlibrary", "cypherstack", "cypherverify",
+    "crypto-trading-robot-simulator", "farol", "forensic-email",
+    "multilateral-clearing-economy", "OnionCoin", "pix-mesh",
+    "propostas-drex-pix", "quantum-monetario", "resilientmesh-protocol",
+    "satoshi-bench", "satoshi-dollar", "satoshi-forex-dex",
+    "satoshi-mirror", "ScorpionCodeBr", "ScorpionCodeBr.github.io",
+    "sovereign-fx-clearing",
+]
+ACTIVITY = Path("activity")
+SEEN_PATH = ACTIVITY / "seen.json"
+LATEST_PATH = ACTIVITY / "latest.json"
+ALERT_PATH = ACTIVITY / "alert.md"
+
+
+def api(path):
+    req = urllib.request.Request(
+        f"https://api.github.com{path}",
+        headers={
+            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "activity-watch",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.load(resp)
+
+
+def main():
+    ACTIVITY.mkdir(exist_ok=True)
+    seeding = not SEEN_PATH.exists()
+    seen = set()
+    if not seeding:
+        seen = set(json.loads(SEEN_PATH.read_text(encoding="utf-8"))["keys"])
+
+    current = {}
+    for repo in REPOS:
+        items = api(f"/repos/{OWNER}/{repo}/issues?state=open&per_page=100")
+        for it in items:
+            kind = "pull_request" if "pull_request" in it else "issue"
+            key = f"{repo}#{it['number']}:{kind}"
+            current[key] = {
+                "repo": repo,
+                "number": it["number"],
+                "kind": kind,
+                "title": it["title"],
+                "author": it["user"]["login"],
+                "created_at": it["created_at"],
+                "updated_at": it["updated_at"],
+                "url": it["html_url"],
+            }
+
+    new_third_party = [
+        v for k, v in sorted(current.items())
+        if k not in seen and v["author"] != OWNER
+    ]
+
+    SEEN_PATH.write_text(
+        json.dumps({"keys": sorted(current.keys())}, indent=1) + "\n",
+        encoding="utf-8",
+    )
+    LATEST_PATH.write_text(
+        json.dumps(
+            {"items": [current[k] for k in sorted(current)]}, indent=1
+        ) + "\n",
+        encoding="utf-8",
+    )
+
+    if new_third_party and not seeding:
+        lines = [
+            "New third-party GitHub activity needing the owner's attention:",
+            "",
+        ]
+        for v in new_third_party:
+            lines.append(
+                f"- [{v['repo']}#{v['number']}]({v['url']}) "
+                f"({v['kind']}) by @{v['author']}: {v['title']}"
+            )
+        lines += ["", "Detected deterministically by the activity-watch "
+                      "workflow in ai-auto-improve-hub (no AI involved)."]
+        ALERT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"ALERT: {len(new_third_party)} new third-party item(s)")
+    else:
+        if ALERT_PATH.exists():
+            ALERT_PATH.unlink()
+        print(f"OK: {len(current)} open item(s), no new third-party items"
+              f"{' (seed run)' if seeding else ''}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
