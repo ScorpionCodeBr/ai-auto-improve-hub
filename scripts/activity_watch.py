@@ -15,6 +15,7 @@ turns red instead of silently recording a partial watch.
 """
 import json
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -64,7 +65,19 @@ def main():
 
     current = {}
     for repo in REPOS:
-        items = api(f"/repos/{OWNER}/{repo}/issues?state=open&per_page=100")
+        try:
+            items = api(f"/repos/{OWNER}/{repo}/issues?state=open&per_page=100")
+        except urllib.error.HTTPError as e:
+            # GitHub answers 404 on the issues endpoint when a repo has
+            # Issues disabled (e.g. btc-arb). Confirm via repo metadata
+            # and skip only that confirmed case; any other 404 aborts.
+            if e.code != 404:
+                raise
+            meta = api(f"/repos/{OWNER}/{repo}")
+            if meta.get("has_issues"):
+                raise
+            print(f"SKIP {repo}: Issues disabled")
+            continue
         for it in items:
             kind = "pull_request" if "pull_request" in it else "issue"
             key = f"{repo}#{it['number']}:{kind}"
