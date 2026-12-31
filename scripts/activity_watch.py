@@ -14,7 +14,6 @@ URL). Fail-closed: any API error aborts with a nonzero exit so the run
 turns red instead of silently recording a partial watch.
 """
 import json
-import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -41,7 +40,12 @@ def api(path):
     req = urllib.request.Request(
         f"https://api.github.com{path}",
         headers={
-            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+            # No Authorization header on purpose: the workflow
+            # GITHUB_TOKEN is scoped to the hub repo only and GitHub
+            # answers 404 for every other repo when it is presented.
+            # All portfolio repos are public, so plain public reads
+            # work; a rate-limit 403 fails the run closed (red run,
+            # retried next hour) instead of recording a partial watch.
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
             "User-Agent": "activity-watch",
