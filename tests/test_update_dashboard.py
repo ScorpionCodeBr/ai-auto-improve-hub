@@ -117,3 +117,71 @@ def test_build_dashboard_consecutive_failure_alert(tmp_path: Path, monkeypatch: 
 
     assert "Alerta de Observabilidade" in md
     assert "OnionCoin" in md
+
+
+def test_fmt_conclusion_pending():
+    assert ud._fmt_conclusion("pending", None) == "⏳ em execução"
+
+
+def test_inspect_repo_ignores_pr_branches_dynamic_and_scheduled_jobs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    ctrl = tmp_path / "control.json"
+    ctrl.write_text(json.dumps({"paused": False}), encoding="utf-8")
+    monkeypatch.setattr(ud, "CONTROL_PATH", ctrl)
+    monkeypatch.setattr(ud, "REPOS", [("satoshi-bench", "Python", "Diário 20:10 UTC")])
+
+    def fake_api_get(path: str, token: str):
+        if "ai-auto-improve.yml/runs" in path:
+            return {"workflow_runs": []}
+        if "workflows/ci.yml/runs" in path:
+            return None
+        if "/actions/runs" in path:
+            return {
+                "workflow_runs": [
+                    {
+                        "name": "CI",
+                        "head_branch": "ai-improve/ephemeral-branch",
+                        "event": "pull_request",
+                        "status": "completed",
+                        "conclusion": "failure",
+                        "html_url": "https://example.com/pr-fail",
+                    },
+                    {
+                        "name": "github_actions in / - Update #1",
+                        "head_branch": "main",
+                        "event": "dynamic",
+                        "path": "dynamic/dependabot/dependabot-updates",
+                        "status": "completed",
+                        "conclusion": "failure",
+                        "html_url": "https://example.com/dep-dynamic",
+                    },
+                    {
+                        "name": "Scheduled simulator",
+                        "head_branch": "main",
+                        "event": "schedule",
+                        "status": "pending",
+                        "conclusion": None,
+                        "html_url": "https://example.com/sched",
+                    },
+                    {
+                        "name": "CI",
+                        "head_branch": "main",
+                        "event": "push",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "html_url": "https://example.com/main-ci-green",
+                    },
+                ]
+            }
+        return []
+
+    with mock.patch.object(ud, "_api_get", side_effect=fake_api_get):
+        md = ud.build_dashboard("fake-token")
+
+    assert "CI verde:** 1/1" in md
+    assert "https://example.com/main-ci-green" in md
+    assert "pr-fail" not in md
+    assert "dep-dynamic" not in md
+    assert "sched" not in md
+

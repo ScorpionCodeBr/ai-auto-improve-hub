@@ -86,8 +86,20 @@ def _api_get(path: str, token: str) -> dict | list | None:
         return None
 
 
+DEFAULT_BRANCHES = ("main", "master")
+EXCLUDED_CI_WORKFLOW_TOKENS = (
+    "ai auto-improve",
+    "pages",
+    "dependabot",
+    "dependency graph",
+    "scheduled simulator",
+    "dead-man",
+    "portfolio health dashboard",
+)
+
+
 def _fmt_conclusion(status: str, conclusion: str | None) -> str:
-    if status in ("queued", "in_progress", "waiting", "requested"):
+    if status in ("queued", "in_progress", "waiting", "requested", "pending"):
         return "⏳ em execução"
     mapping = {
         "success": "✅ verde",
@@ -103,6 +115,19 @@ def _fmt_date(iso_ts: str | None) -> str:
     if not iso_ts:
         return "—"
     return iso_ts[:10]
+
+
+def _is_regular_main_ci_run(run: dict[str, object]) -> bool:
+    head_branch = str(run.get("head_branch") or "")
+    if head_branch and head_branch not in DEFAULT_BRANCHES:
+        return False
+    if str(run.get("event") or "").lower() == "dynamic":
+        return False
+    wf_path = str(run.get("path") or "").lower()
+    if "dependabot" in wf_path:
+        return False
+    wf_name = str(run.get("name") or "").lower()
+    return not any(tok in wf_name for tok in EXCLUDED_CI_WORKFLOW_TOKENS)
 
 
 def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str, object]:
@@ -127,21 +152,34 @@ def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str,
         if len(completed) >= 2 and all(r.get("conclusion") == "failure" for r in completed[:2]):
             consecutive_ai_failures = True
 
-    # 2. Latest regular CI run on main/master (excluding AI Auto-Improve & Pages)
-    ci_data = _api_get(f"/repos/{OWNER}/{repo}/actions/runs?per_page=10", token)
+    # 2. Latest regular CI run on main/master (prefer ci.yml on main, else filtered main runs)
+    ci_runs: list[dict[str, object]] = []
+    ci_wf = _api_get(
+        f"/repos/{OWNER}/{repo}/actions/workflows/ci.yml/runs?branch=main&per_page=5",
+        token,
+    )
+    if isinstance(ci_wf, dict) and ci_wf.get("workflow_runs"):
+        ci_runs = ci_wf["workflow_runs"]
+    else:
+        ci_data = _api_get(f"/repos/{OWNER}/{repo}/actions/runs?branch=main&per_page=30", token)
+        if isinstance(ci_data, dict) and ci_data.get("workflow_runs"):
+            ci_runs = ci_data["workflow_runs"]
+        else:
+            fallback = _api_get(f"/repos/{OWNER}/{repo}/actions/runs?per_page=30", token)
+            if isinstance(fallback, dict) and fallback.get("workflow_runs"):
+                ci_runs = fallback["workflow_runs"]
+
     ci_cell = "—"
     ci_ok = 0
-    if isinstance(ci_data, dict) and ci_data.get("workflow_runs"):
-        for run in ci_data["workflow_runs"]:
-            wf_name = (run.get("name") or "").lower()
-            if "ai auto-improve" in wf_name or "pages" in wf_name:
-                continue
-            label = _fmt_conclusion(run.get("status", ""), run.get("conclusion"))
-            url = run.get("html_url", "")
-            ci_cell = f"[{label}]({url})"
-            if run.get("conclusion") == "success":
-                ci_ok = 1
-            break
+    for run in ci_runs:
+        if not _is_regular_main_ci_run(run):
+            continue
+        label = _fmt_conclusion(str(run.get("status", "")), run.get("conclusion"))  # type: ignore[arg-type]
+        url = str(run.get("html_url", ""))
+        ci_cell = f"[{label}]({url})"
+        if run.get("conclusion") == "success":
+            ci_ok = 1
+        break
 
     # 3. Open PRs labeled ai-auto-improve
     prs = _api_get(f"/repos/{OWNER}/{repo}/pulls?state=open&per_page=20", token)
