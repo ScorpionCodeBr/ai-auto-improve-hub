@@ -122,8 +122,8 @@ def main():
                 f"- [{v['repo']}#{v['number']}]({v['url']}) "
                 f"({v['kind']}) by @{v['author']}: {v['title']}"
             )
-        lines += ["", "Detected deterministically by the activity-watch "
-                      "workflow in ai-auto-improve-hub (no AI involved)."]
+        lines += ["", ("Detected deterministically by the activity-watch "
+                        "workflow in ai-auto-improve-hub (no AI involved).")]
         ALERT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"ALERT: {len(new_third_party)} new third-party item(s)")
     else:
