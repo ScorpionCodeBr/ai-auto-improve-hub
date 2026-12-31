@@ -123,6 +123,92 @@ def test_fmt_conclusion_pending():
     assert ud._fmt_conclusion("pending", None) == "⏳ em execução"
 
 
+def test_list_public_repos_and_fallback(monkeypatch: pytest.MonkeyPatch):
+    def ok_api(path: str, token: str):
+        assert "/users/" in path and "type=public" in path
+        return [{"name": "repo-a"}, {"name": "repo-b"}]
+
+    with mock.patch.object(ud, "_api_get", side_effect=ok_api):
+        assert ud._list_public_repos("t") == ["repo-a", "repo-b"]
+
+    with mock.patch.object(ud, "_api_get", return_value=None):
+        assert ud._list_public_repos("t") is None
+
+    with mock.patch.object(ud, "_api_get", return_value=[]):
+        assert ud._list_public_repos("t") is None
+
+
+def test_build_dashboard_covers_all_public_repos(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    ctrl = tmp_path / "control.json"
+    ctrl.write_text(json.dumps({"paused": False}), encoding="utf-8")
+    monkeypatch.setattr(ud, "CONTROL_PATH", ctrl)
+    monkeypatch.setattr(ud, "REPOS", [("BTC-2140", "Rust", "Diário 03:10 UTC")])
+    monkeypatch.setattr(ud, "EXTRA_METADATA", {"quantum-monetario": "HTML / CSS"})
+
+    def fake_api_get(path: str, token: str):
+        if "/users/" in path and "/repos" in path:
+            return [
+                {"name": "BTC-2140"},
+                {"name": "quantum-monetario"},
+                {"name": "brand-new-repo"},
+            ]
+        if "ai-auto-improve.yml/runs" in path:
+            assert "BTC-2140" in path  # only fleet repos are queried for AI runs
+            return {
+                "workflow_runs": [
+                    {
+                        "status": "completed",
+                        "conclusion": "success",
+                        "created_at": "2026-12-30T06:00:00Z",
+                        "html_url": "https://example.com/ai-run",
+                    }
+                ]
+            }
+        if "/languages" in path:
+            assert "brand-new-repo" in path
+            return {"Python": 300, "HTML": 100}
+        if "/actions/runs" in path or "workflows/ci.yml/runs" in path:
+            return {"workflow_runs": []}
+        return []
+
+    with mock.patch.object(ud, "_api_get", side_effect=fake_api_get):
+        md = ud.build_dashboard("fake-token")
+
+    assert "Repositórios monitorados:** 3" in md
+    assert "1 no loop diário" in md
+    assert "BTC-2140" in md
+    assert "quantum-monetario" in md
+    assert "brand-new-repo" in md
+    assert "Python / HTML" in md  # stack derived from the languages API
+    assert md.count(ud.OUTSIDE_LOOP_CELL) == 2  # both non-fleet repos marked
+
+
+def test_build_dashboard_falls_back_to_repos_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    ctrl = tmp_path / "control.json"
+    ctrl.write_text(json.dumps({"paused": False}), encoding="utf-8")
+    monkeypatch.setattr(ud, "CONTROL_PATH", ctrl)
+    monkeypatch.setattr(ud, "REPOS", [("BTC-2140", "Rust", "Diário 03:10 UTC")])
+
+    def fake_api_get(path: str, token: str):
+        if "/users/" in path:
+            return None  # listing unavailable -> curated table fallback
+        if "ai-auto-improve.yml/runs" in path:
+            return {"workflow_runs": []}
+        if "/actions/runs" in path or "workflows/ci.yml/runs" in path:
+            return {"workflow_runs": []}
+        return []
+
+    with mock.patch.object(ud, "_api_get", side_effect=fake_api_get):
+        md = ud.build_dashboard("fake-token")
+
+    assert "Repositórios monitorados:** 1" in md
+    assert "BTC-2140" in md
+
+
 def test_inspect_repo_ignores_pr_branches_dynamic_and_scheduled_jobs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

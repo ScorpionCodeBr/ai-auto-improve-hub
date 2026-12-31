@@ -3,6 +3,17 @@
 
 Uses only the Python standard library and the GitHub REST API (public read
 access; authenticated via GITHUB_TOKEN or `gh auth token` for 5,000 req/hr).
+
+Coverage criterion (recorded 2026-12-31): the dashboard covers EVERY public
+repository of the account, enumerated live from the GitHub API at generation
+time — there is no fixed repo list acting as a coverage cap. The tables below
+only carry display metadata (stack / schedule): ``REPOS`` lists the fleet
+enrolled in the daily ``ai-auto-improve`` loop (repos that carry the caller
+workflow), ``EXTRA_METADATA`` lists known public repos outside that loop.
+A public repo missing from both tables still appears, with its stack derived
+from the languages API and its AI column marked as outside the loop. If the
+API listing is unavailable, generation falls back to the ``REPOS`` table so
+the dashboard never goes blank.
 """
 
 from __future__ import annotations
@@ -49,6 +60,34 @@ REPOS: list[tuple[str, str, str]] = [
     ("satoshi-bench", "Python", "Diário 20:10 UTC"),
 ]
 
+# Known public repos that do NOT carry the ai-auto-improve caller workflow
+# (stack only; schedule is always "—"). Display metadata only — coverage is
+# decided by the live API listing in _list_public_repos, never by this table.
+EXTRA_METADATA: dict[str, str] = {
+    "ScorpionCodeBr": "Markdown (perfil)",
+    "ScorpionCodeBr.github.io": "HTML",
+    "ai-auto-improve-hub": "Python / PowerShell / Shell",
+    "alerta-claro": "Python / HTML / CSS",
+    "beneficio-sem-erro": "Python / HTML / CSS",
+    "brl-stablecoin-scorecard": "HTML / Python / CSS",
+    "cadunico-no-prazo": "Python / HTML / CSS",
+    "comprovantes-verificaveis": "HTML / Python / CSS",
+    "confirma-e-repassa": "Python / HTML / CSS",
+    "dores-do-brasil": "HTML / Python",
+    "fila-da-creche": "HTML / Python / CSS",
+    "mei-em-dia": "Python / HTML / CSS",
+    "onibus-na-hora": "HTML / Python / CSS",
+    "pausa-antes-do-pix": "HTML / Python / JavaScript",
+    "preco-liquido-rural": "Python / HTML / JavaScript",
+    "propostas-drex-pix": "HTML / Python / CSS",
+    "prova-pronta": "Python / HTML / CSS",
+    "quantum-monetario": "HTML / CSS / JavaScript",
+    "sovereign-fx-clearing": "HTML / CSS / JavaScript",
+    "vigia-ai": "HTML / Python / CSS",
+}
+
+OUTSIDE_LOOP_CELL = "— (fora do loop)"
+
 
 def _resolve_token() -> str:
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
@@ -84,6 +123,40 @@ def _api_get(path: str, token: str) -> dict | list | None:
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         print(f"Warning: GET {path} failed: {exc}", file=sys.stderr)
         return None
+
+
+def _list_public_repos(token: str) -> list[str] | None:
+    """All public repo names of the account, via the API (paginated).
+
+    Returns None when the listing is unavailable or unusable, so callers can
+    fall back to the curated REPOS table instead of rendering an empty or
+    partial dashboard.
+    """
+    names: list[str] = []
+    page = 1
+    while True:
+        data = _api_get(
+            f"/users/{OWNER}/repos?per_page=100&page={page}&type=public", token
+        )
+        if not isinstance(data, list) or not data:
+            return None
+        for item in data:
+            if isinstance(item, dict) and item.get("name"):
+                names.append(str(item["name"]))
+        if len(data) < 100:
+            break
+        page += 1
+    return names or None
+
+
+def _languages_stack(repo: str, token: str) -> str:
+    """Top-3 languages of a repo as a stack label, '—' when unknown."""
+    data = _api_get(f"/repos/{OWNER}/{repo}/languages", token)
+    if isinstance(data, dict) and data:
+        top = sorted(data.items(), key=lambda kv: -int(kv[1]))[:3]
+        if top:
+            return " / ".join(str(name) for name, _ in top)
+    return "—"
 
 
 DEFAULT_BRANCHES = ("main", "master")
@@ -130,13 +203,19 @@ def _is_regular_main_ci_run(run: dict[str, object]) -> bool:
     return not any(tok in wf_name for tok in EXCLUDED_CI_WORKFLOW_TOKENS)
 
 
-def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str, object]:
-    # 1. Latest 2 AI Auto-Improve workflow runs (for status + consecutive failure alert)
-    ai_data = _api_get(
-        f"/repos/{OWNER}/{repo}/actions/workflows/ai-auto-improve.yml/runs?per_page=2",
-        token,
-    )
-    ai_cell = "⏸️ aguardando 1ª execução"
+def _inspect_repo(
+    repo: str, stack: str, schedule: str, token: str, in_fleet: bool = True
+) -> dict[str, object]:
+    # 1. Latest 2 AI Auto-Improve workflow runs (for status + consecutive
+    # failure alert). Repos outside the loop have no caller workflow, so the
+    # endpoint would 404 — mark the cell instead of querying.
+    ai_data = None
+    if in_fleet:
+        ai_data = _api_get(
+            f"/repos/{OWNER}/{repo}/actions/workflows/ai-auto-improve.yml/runs?per_page=2",
+            token,
+        )
+    ai_cell = "⏸️ aguardando 1ª execução" if in_fleet else OUTSIDE_LOOP_CELL
     ai_ok = 0
     consecutive_ai_failures = False
     if isinstance(ai_data, dict) and ai_data.get("workflow_runs"):
@@ -217,6 +296,7 @@ def _inspect_repo(repo: str, stack: str, schedule: str, token: str) -> dict[str,
 
     return {
         "repo": repo,
+        "in_fleet": in_fleet,
         "stack": stack,
         "schedule": schedule,
         "ci_cell": ci_cell,
@@ -245,7 +325,33 @@ def _read_pause_status() -> str:
 
 
 def build_dashboard(token: str) -> str:
-    rows = [_inspect_repo(repo, stack, sched, token) for repo, stack, sched in REPOS]
+    # Coverage: every public repo of the account (live API listing). The
+    # REPOS / EXTRA_METADATA tables only supply stack/schedule labels; a
+    # repo missing from both is still covered, with its stack derived from
+    # the languages API. If the listing is unavailable, fall back to REPOS.
+    fleet_meta = {name: (stack, sched) for name, stack, sched in REPOS}
+    names = _list_public_repos(token)
+    if not names:
+        names = [name for name, _, _ in REPOS]
+    ordered = [name for name, _, _ in REPOS if name in names]
+    ordered += sorted(name for name in names if name not in fleet_meta)
+
+    rows = []
+    for name in ordered:
+        if name in fleet_meta:
+            stack, sched = fleet_meta[name]
+            rows.append(_inspect_repo(name, stack, sched, token, in_fleet=True))
+        elif name in EXTRA_METADATA:
+            rows.append(
+                _inspect_repo(name, EXTRA_METADATA[name], "—", token, in_fleet=False)
+            )
+        else:
+            rows.append(
+                _inspect_repo(
+                    name, _languages_stack(name, token), "—", token, in_fleet=False
+                )
+            )
+    fleet_count = sum(1 for r in rows if r["in_fleet"])
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     pause_state = _read_pause_status()
     ci_green = sum(int(r["ci_ok"]) for r in rows)
@@ -262,7 +368,7 @@ def build_dashboard(token: str) -> str:
 
     lines = [
         f"- **Estado global (`control.json`):** {pause_state} · **Modo:** Loop Diário Autônomo (Auto-Merge + Auditor Determinístico + Lean 4)",
-        f"- **Repositórios monitorados:** {len(rows)} · **CI verde:** {ci_green}/{len(rows)} · **PRs `ai-auto-improve` abertos:** {total_prs} · **Melhorias IA mergeadas (recentes):** {total_merged}",
+        f"- **Repositórios monitorados:** {len(rows)} (todos os públicos da conta; {fleet_count} no loop diário `ai-auto-improve`) · **CI verde:** {ci_green}/{len(rows)} · **PRs `ai-auto-improve` abertos:** {total_prs} · **Melhorias IA mergeadas (recentes):** {total_merged}",
         f"- **Última atualização:** `{now}`",
         "",
     ]
