@@ -22,7 +22,11 @@ from pathlib import Path
 OWNER = "ScorpionCodeBr"
 REPOS = [
     "BTC-2140", "ai-auto-improve-hub", "bank-proof", "bitchem-niv",
-    "btc-arb", "btcdown-inverse-token", "crono-campo", "cronohash",
+    # "btc-arb" is intentionally absent: it is a PRIVATE repo, so
+    # neither public reads nor the hub-scoped workflow token can see
+    # it (both answer 404). It stays with the owner's authenticated
+    # monitoring instead of this deterministic public watch.
+    "btcdown-inverse-token", "crono-campo", "cronohash",
     "cypheraudio", "cypherlibrary", "cypherstack", "cypherverify",
     "crypto-trading-robot-simulator", "farol", "forensic-email",
     "multilateral-clearing-economy", "OnionCoin", "pix-mesh",
@@ -74,7 +78,7 @@ def main():
             if e.code != 404:
                 raise
             meta = api(f"/repos/{OWNER}/{repo}")
-            if meta.get("has_issues"):
+            if meta.get("has_issues") is not False:
                 raise
             print(f"SKIP {repo}: Issues disabled")
             continue
