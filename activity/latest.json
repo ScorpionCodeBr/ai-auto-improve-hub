@@ -99,16 +99,6 @@
    "created_at": "2026-12-31T01:57:07Z",
    "updated_at": "2026-12-31T01:57:07Z",
    "url": "https://github.com/ScorpionCodeBr/satoshi-dollar/pull/9"
-  },
-  {
-   "repo": "satoshi-mirror",
-   "number": 8,
-   "kind": "pull_request",
-   "title": "fix(vault): restore secp256k1 0.31 compat with musig2 0.4 and add Rust tests to CI",
-   "author": "ScorpionCodeBr",
-   "created_at": "2026-12-31T02:01:27Z",
-   "updated_at": "2026-12-31T02:01:27Z",
-   "url": "https://github.com/ScorpionCodeBr/satoshi-mirror/pull/8"
   }
  ]
 }
