@@ -1,0 +1,52 @@
+name: Activity Watch (deterministic)
+
+# Mechanical polling of open issues/PRs across the whole portfolio,
+# hourly, on GitHub's runners -- this used to be an hourly AI-agent cron
+# burning the owner's Muse quota. The script only records public
+# metadata and opens one notification issue in this hub repo when a new
+# third-party item appears. Judgment (what to do about an item) stays
+# with the owner's tooling; this workflow decides nothing.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: activity-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Poll portfolio issues and PRs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Poll all portfolio repos
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/activity_watch.py
+      - name: Open notification issue on new third-party activity
+        if: hashFiles('activity/alert.md') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "New third-party GitHub activity in the portfolio" \
+            --body-file activity/alert.md
+      - name: Commit watch state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add activity/seen.json activity/latest.json
+          if git diff --cached --quiet; then
+            echo "No state change."
+          else
+            git commit -m "activity-watch: update seen state and snapshot"
+            git push
+          fi
