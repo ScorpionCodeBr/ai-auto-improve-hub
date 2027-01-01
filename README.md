@@ -14,7 +14,7 @@ Repositório central da arquitetura padronizada de autoaperfeiçoamento contínu
 - **[`.github/ai-improver-instructions.md`](.github/ai-improver-instructions.md):** constituição global do agente (prioridades estritas e proibições absolutas), mesclada automaticamente com regras locais (`AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`).
 - **[`control.json`](control.json):** chave de pausa global.
 - **[`scripts/distribute-secrets.sh`](scripts/distribute-secrets.sh)** e **[`scripts/distribute-secrets.ps1`](scripts/distribute-secrets.ps1):** scripts seguros para distribuir `GEMINI_API_KEY` via `gh secret set`.
-- **[`scripts/update_dashboard.py`](scripts/update_dashboard.py)** e **[`.github/workflows/portfolio-dashboard.yml`](.github/workflows/portfolio-dashboard.yml):** painel diário consolidado de saúde dos 21 repositórios.
+- **[`scripts/update_dashboard.py`](scripts/update_dashboard.py)** e **[`.github/workflows/portfolio-dashboard.yml`](.github/workflows/portfolio-dashboard.yml):** painel diário consolidado de saúde de todos os repositórios públicos da conta (enumerados ao vivo via API; 21 deles no loop diário `ai-auto-improve`).
 
 ## Como pausar toda a automação de uma vez (Kill Switch Global)
 

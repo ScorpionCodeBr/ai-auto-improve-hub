@@ -12,6 +12,12 @@ No AI, no secrets beyond the workflow's own GITHUB_TOKEN, no personal
 data: only public GitHub metadata (repo, number, title, author, dates,
 URL). Fail-closed: any API error aborts with a nonzero exit so the run
 turns red instead of silently recording a partial watch.
+
+Coverage: the watched repos are enumerated live from the GitHub API
+(every public repo of the account), like the portfolio dashboard, so
+new public repos are watched automatically. ``REPOS`` below is only the
+fallback used when that listing is unavailable, and the ordering seed
+for the live list — it is not a coverage cap.
 """
 import json
 import sys
@@ -60,6 +66,55 @@ def api(path):
         return json.load(resp)
 
 
+def list_public_repos():
+    """All public repo names of the account, via the API (paginated).
+
+    Returns None when the listing is unavailable or unusable, so the
+    caller can fall back to the curated REPOS list instead of watching
+    an empty or partial portfolio.
+    """
+    names = []
+    page = 1
+    while True:
+        try:
+            data = api(f"/users/{OWNER}/repos?per_page=100&page={page}&type=public")
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+            # Listing unavailable -> fallback, not a partial watch.
+            print(f"Warning: repo listing failed ({exc}); using fallback list",
+                  file=sys.stderr)
+            return None
+        if not isinstance(data, list):
+            return None
+        if not data:
+            # An empty page after full pages is the normal end of the
+            # listing (account size an exact multiple of the page size);
+            # only an empty FIRST page means the listing is unusable.
+            return names or None
+        for item in data:
+            if isinstance(item, dict) and item.get("name"):
+                names.append(str(item["name"]))
+        if len(data) < 100:
+            break
+        page += 1
+    return names or None
+
+
+def resolve_repos():
+    """Repos to watch: live public listing, REPOS-ordered, extras sorted.
+
+    Falls back to the curated REPOS list when the live listing is
+    unavailable. Private repos never appear in a public listing, so
+    they stay out of this public watch by construction.
+    """
+    names = list_public_repos()
+    if not names:
+        return list(REPOS)
+    known = set(REPOS)
+    ordered = [name for name in REPOS if name in set(names)]
+    ordered += sorted({name for name in names if name not in known})
+    return ordered
+
+
 def main():
     ACTIVITY.mkdir(exist_ok=True)
     seeding = not SEEN_PATH.exists()
@@ -68,7 +123,7 @@ def main():
         seen = set(json.loads(SEEN_PATH.read_text(encoding="utf-8"))["keys"])
 
     current = {}
-    for repo in REPOS:
+    for repo in resolve_repos():
         try:
             items = api(f"/repos/{OWNER}/{repo}/issues?state=open&per_page=100")
         except urllib.error.HTTPError as e:

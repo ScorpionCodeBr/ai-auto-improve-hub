@@ -138,8 +138,13 @@ def _list_public_repos(token: str) -> list[str] | None:
         data = _api_get(
             f"/users/{OWNER}/repos?per_page=100&page={page}&type=public", token
         )
-        if not isinstance(data, list) or not data:
+        if not isinstance(data, list):
             return None
+        if not data:
+            # An empty page after full pages is the normal end of the
+            # listing (account size an exact multiple of the page size);
+            # only an empty FIRST page means the listing is unusable.
+            return names or None
         for item in data:
             if isinstance(item, dict) and item.get("name"):
                 names.append(str(item["name"]))

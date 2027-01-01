@@ -137,6 +137,15 @@ def test_list_public_repos_and_fallback(monkeypatch: pytest.MonkeyPatch):
     with mock.patch.object(ud, "_api_get", return_value=[]):
         assert ud._list_public_repos("t") is None
 
+    def paged_api(path: str, token: str):
+        page = int(path.rsplit("page=", 1)[1].split("&")[0])
+        if page == 1:
+            return [{"name": f"r{i}"} for i in range(100)]
+        return []
+
+    with mock.patch.object(ud, "_api_get", side_effect=paged_api):
+        assert len(ud._list_public_repos("t")) == 100
+
 
 def test_build_dashboard_covers_all_public_repos(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -72,11 +72,15 @@ inventory and for the deterministic public watch.)
    with `auto_merge: false` (every AI diff waits for human review); all 20
    other callers run with `auto_merge: true` (small diffs with green gates
    merge autonomously).
-3. **activity-watch list lags the portfolio.** The fixed watch list in
-   `scripts/activity_watch.py` names 27 repos and misses the 14 public
-   repos created on 2026-12-31 (`vigia-ai` and the 13 others listed above
-   from `alerta-claro` to `prova-pronta`). Registered here; the watch list
-   was not changed in this round.
+3. **activity-watch list lags the portfolio — RESOLVED 2027-01-01.** The
+   fixed watch list in `scripts/activity_watch.py` named 27 repos and
+   missed the 14 public repos created on 2026-12-31 (`vigia-ai` and the
+   13 others listed above from `alerta-claro` to `prova-pronta`). The
+   script now enumerates every public repo of the account live from the
+   GitHub API, like the dashboard; its `REPOS` list remains only as the
+   fallback used when that listing is unavailable and as the ordering
+   seed, never as a coverage cap. Covered by
+   `tests/test_activity_watch.py`.
 4. **Issue #3's initial inventory contains an error.** It lists
    `multilateral-clearing-economy` among the repos outside the panel; in
    fact that repo is in the fleet (caller `@main`, cron `10 17 * * *`) and
